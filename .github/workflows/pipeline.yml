@@ -1,0 +1,104 @@
+# InternMeet Web CI/CD pipeline
+# Code Commit -> Unit Test -> Integration Test -> E2E Test -> AI Agent Test -> Deploy
+# Her asama bir oncekine "needs" ile bagli: bir asama basarisiz olursa sonrakiler calismaz
+# ve deploy yapilmaz.
+
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: "21"
+
+jobs:
+  # 1) Code Commit: push ile tetiklenir, kod derlenir.
+  build:
+    name: 1. Code Commit (Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Derle
+        run: ./mvnw -B -ntp compile
+
+  # 2) Unit Test: JUnit birim testleri (*Test.java)
+  unit-test:
+    name: 2. Unit Test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Birim testlerini calistir
+        run: ./mvnw -B -ntp test
+      - name: Birim test raporunu sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  # 3) Integration Test: katmanlar arasi testler (*IT.java)
+  integration-test:
+    name: 3. Integration Test
+    needs: unit-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Entegrasyon testlerini calistir
+        run: ./mvnw -B -ntp verify -DskipUnitTests=true
+      - name: Entegrasyon test raporunu sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-reports
+          path: target/failsafe-reports/
+          if-no-files-found: ignore
+
+  # 4) E2E Test: Selenium ile tarayici testleri (sonraki asamada eklenecek)
+  e2e-test:
+    name: 4. E2E Test
+    needs: integration-test
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::E2E (Selenium) testleri henuz eklenmedi. Bkz. docs/ROADMAP.md"
+
+  # 5) AI Agent Test: LLM tabanli test ajani (sonraki asamada eklenecek)
+  ai-agent-test:
+    name: 5. AI Agent Test
+    needs: e2e-test
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::AI Agent testi henuz eklenmedi. Bkz. docs/ROADMAP.md"
+
+  # 6) Deploy: yalnizca main dalina push'ta (sonraki asamada eklenecek)
+  deploy:
+    name: 6. Deploy
+    needs: ai-agent-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::Deploy henuz eklenmedi. Bkz. docs/ROADMAP.md"
