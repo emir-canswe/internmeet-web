@@ -48,12 +48,17 @@ jobs:
           cache: maven
       - name: Birim testlerini calistir
         run: ./mvnw -B -ntp test
-      - name: Birim test raporunu sakla
+      - name: Test ozetini yaz
+        if: always()
+        run: python3 scripts/ci/test_summary.py "Unit Test sonuçları" target/surefire-reports target/site/jacoco/jacoco.csv
+      - name: Birim test ve kapsama raporlarini sakla
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-reports
-          path: target/surefire-reports/
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/
           if-no-files-found: ignore
 
   # 3) Integration Test: katmanlar arasi testler (*IT.java)
@@ -70,6 +75,9 @@ jobs:
           cache: maven
       - name: Entegrasyon testlerini calistir
         run: ./mvnw -B -ntp verify -DskipUnitTests=true
+      - name: Test ozetini yaz
+        if: always()
+        run: python3 scripts/ci/test_summary.py "Integration Test sonuçları" target/failsafe-reports
       - name: Entegrasyon test raporunu sakla
         if: always()
         uses: actions/upload-artifact@v4

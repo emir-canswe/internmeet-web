@@ -11,7 +11,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 |---|---|---|---|
 | **0. İskelet ve pipeline** | Spring Boot projesi, Maven Wrapper, GitHub Actions'ta 6 aşamalı ve birbirine bağlı (`needs`) workflow | Tümü (sonraki aşamalar yer tutucu) | ✅ |
 | **1. Alan modeli ve iş kuralları** | Kullanıcı, rol, şirket, ilan, CV, başvuru; README §3.2'deki 8 iş kuralı servis katmanında | – | ✅ |
-| **2. Unit Test** | JUnit 5 + Mockito ile iş kurallarının birim testleri (kontenjan, durum geçişleri, tek başvuru, son tarih, CV doluluğu) | `unit-test` | ⏳ |
+| **2. Unit Test** | JUnit 5 + Mockito ile iş kurallarının birim testleri (kontenjan, durum geçişleri, tek başvuru, son tarih, CV doluluğu) | `unit-test` | ✅ |
 | **3. Veritabanı ve API** | PostgreSQL + Spring Data JPA, REST uç noktaları, Spring Security ile rol bazlı yetki | – | ⏳ |
 | **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ⏳ |
 | **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ⏳ |
@@ -40,6 +40,26 @@ Notlar:
 - Kariyer merkezi ve admin, denetim amacıyla tüm ilanların başvurularını görebilir.
 - Zamana bağlı kurallar `Clock` üzerinden çalışır; testlerde sabit tarih verilebilir.
 - Aşama 3'e kadar veriler bellekte (`InMemory*Repository`) tutulur. Repository arayüzleri Spring Data isimlendirmesiyle yazıldı, JPA'ya geçiş için hazır.
+
+## Birim testleri (Aşama 2)
+
+8 iş kuralının her biri hem "izin verilen" hem "reddedilen" durumlarıyla test edilir.
+Servis testlerinde bağımlılıklar Mockito ile taklit edilir, zaman `Clock.fixed` ile sabitlenir.
+
+| Test sınıfı | Kapsadığı kurallar |
+|---|---|
+| `UserServiceTest` | 1: kayıtta izinli roller, rol değiştirme yetkisi; e-posta/şifre doğrulama |
+| `CompanyServiceTest` | 2: şirketi yalnızca kariyer merkezi onaylar/reddeder |
+| `CvTest` | 5: her zorunlu alanın tek tek eksik olduğu durumlar |
+| `InternshipListingTest` | 2: onaysız/reddedilmiş şirket yayınlayamaz; 6: son tarih sınırı (gün dahil) |
+| `ListingServiceTest` | 2, 6: ilan oluşturma doğrulamaları ve yayınlama |
+| `ApplicationStatusTest` | 7: tüm izinli ve yasak durum geçişleri |
+| `ApplicationTest` | 7: geri çekme, adım atlama |
+| `ApplicationServiceTest` | 3, 4, 5, 6, 7, 8: başvuru, kabul, geri çekme, görüntüleme |
+
+Pipeline'da `unit-test` job'u şunları üretir:
+- GitHub Actions özet sayfasında test sınıfı bazında sonuç tablosu ve satır kapsamı (`scripts/ci/test_summary.py`)
+- `unit-test-reports` artifact'ı: Surefire XML raporları + JaCoCo HTML kapsama raporu
 
 ## Kurallar
 - Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon (`./mvnw verify`).
