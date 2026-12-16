@@ -3,6 +3,7 @@ package com.internmeet.web.cv;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
@@ -10,6 +11,7 @@ import com.internmeet.web.user.Role;
 import com.internmeet.web.user.UserService;
 
 @Service
+@Transactional
 public class CvService {
 
     private final CvRepository cvs;

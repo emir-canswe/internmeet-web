@@ -2,15 +2,23 @@ package com.internmeet.web.user;
 
 import java.util.Arrays;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+
 import com.internmeet.web.common.BaseEntity;
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
 
+@Entity
+@Table(name = "users")
 public class User extends BaseEntity {
 
     private String email;
     private String fullName;
     private String passwordHash;
+    @Enumerated(EnumType.STRING)
     private Role role;
 
     protected User() {

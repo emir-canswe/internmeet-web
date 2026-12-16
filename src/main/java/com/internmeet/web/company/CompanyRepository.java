@@ -3,11 +3,9 @@ package com.internmeet.web.company;
 import java.util.List;
 import java.util.Optional;
 
-public interface CompanyRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    Company save(Company company);
-
-    Optional<Company> findById(Long id);
+public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     Optional<Company> findByOwnerId(Long ownerId);
 

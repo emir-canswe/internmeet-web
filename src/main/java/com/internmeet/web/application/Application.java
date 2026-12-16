@@ -2,14 +2,22 @@ package com.internmeet.web.application;
 
 import java.time.Instant;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+
 import com.internmeet.web.common.BaseEntity;
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
 
+@Entity
+@Table(name = "applications")
 public class Application extends BaseEntity {
 
     private Long listingId;
     private Long studentId;
+    @Enumerated(EnumType.STRING)
     private ApplicationStatus status = ApplicationStatus.PENDING;
     private Instant appliedAt;
     private Instant updatedAt;

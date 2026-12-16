@@ -1,15 +1,23 @@
 package com.internmeet.web.company;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+
 import com.internmeet.web.common.BaseEntity;
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
 
+@Entity
+@Table(name = "companies")
 public class Company extends BaseEntity {
 
     private Long ownerId;
     private String name;
     private String city;
     private String description;
+    @Enumerated(EnumType.STRING)
     private CompanyStatus status = CompanyStatus.PENDING;
     private String rejectionReason;
 

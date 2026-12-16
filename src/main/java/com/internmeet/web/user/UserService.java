@@ -5,11 +5,13 @@ import java.util.regex.Pattern;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
 
 @Service
+@Transactional
 public class UserService {
 
     static final int MIN_PASSWORD_LENGTH = 8;

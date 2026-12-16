@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
@@ -14,6 +15,7 @@ import com.internmeet.web.user.Role;
 import com.internmeet.web.user.UserService;
 
 @Service
+@Transactional
 public class ListingService {
 
     private final ListingRepository listings;
@@ -58,12 +60,36 @@ public class ListingService {
     }
 
     /** Misafirler dahil herkesin gördüğü yayındaki ilanlar. */
+    @Transactional(readOnly = true)
     public List<InternshipListing> listPublished() {
         return listings.findByStatus(ListingStatus.PUBLISHED);
     }
 
+    /** Herkese açık ilan detayı: taslak ve kapalı ilanlar dışarıya görünmez. */
+    @Transactional(readOnly = true)
+    public InternshipListing getPublished(Long id) {
+        InternshipListing listing = getById(id);
+        if (!listing.isPublished()) {
+            throw DomainException.notFound("İlan", id);
+        }
+        return listing;
+    }
+
+    /** Şirket yetkilisinin kendi şirketine ait tüm ilanları (taslaklar dahil). */
+    @Transactional(readOnly = true)
+    public List<InternshipListing> listForCompany(Long actorId) {
+        userService.getById(actorId).requireRole(Role.COMPANY);
+        return listings.findByCompanyId(companyService.getByOwner(actorId).getId());
+    }
+
+    @Transactional(readOnly = true)
     public InternshipListing getById(Long id) {
         return listings.findById(id).orElseThrow(() -> DomainException.notFound("İlan", id));
+    }
+
+    /** Kural 3: kontenjan kontrolü için ilanı satır kilidiyle okur (çağıran transaction sonuna kadar). */
+    public InternshipListing getByIdForUpdate(Long id) {
+        return listings.findByIdForUpdate(id).orElseThrow(() -> DomainException.notFound("İlan", id));
     }
 
     private void validate(ListingData data) {

@@ -12,7 +12,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | **0. İskelet ve pipeline** | Spring Boot projesi, Maven Wrapper, GitHub Actions'ta 6 aşamalı ve birbirine bağlı (`needs`) workflow | Tümü (sonraki aşamalar yer tutucu) | ✅ |
 | **1. Alan modeli ve iş kuralları** | Kullanıcı, rol, şirket, ilan, CV, başvuru; README §3.2'deki 8 iş kuralı servis katmanında | – | ✅ |
 | **2. Unit Test** | JUnit 5 + Mockito ile iş kurallarının birim testleri (kontenjan, durum geçişleri, tek başvuru, son tarih, CV doluluğu) | `unit-test` | ✅ |
-| **3. Veritabanı ve API** | PostgreSQL + Spring Data JPA, REST uç noktaları, Spring Security ile rol bazlı yetki | – | ⏳ |
+| **3. Veritabanı ve API** | PostgreSQL + Spring Data JPA, REST uç noktaları, Spring Security ile rol bazlı yetki | – | ✅ |
 | **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ⏳ |
 | **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ⏳ |
 | **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ⏳ |
@@ -39,7 +39,6 @@ Notlar:
 - Durum geçişleri README'deki gibi katıdır: `PENDING → IN_REVIEW → INTERVIEW → ACCEPTED / REJECTED`. Şirket bir adım atlayamaz.
 - Kariyer merkezi ve admin, denetim amacıyla tüm ilanların başvurularını görebilir.
 - Zamana bağlı kurallar `Clock` üzerinden çalışır; testlerde sabit tarih verilebilir.
-- Aşama 3'e kadar veriler bellekte (`InMemory*Repository`) tutulur. Repository arayüzleri Spring Data isimlendirmesiyle yazıldı, JPA'ya geçiş için hazır.
 
 ## Birim testleri (Aşama 2)
 
@@ -61,6 +60,38 @@ Pipeline'da `unit-test` job'u şunları üretir:
 - GitHub Actions özet sayfasında test sınıfı bazında sonuç tablosu ve satır kapsamı (`scripts/ci/test_summary.py`)
 - `unit-test-reports` artifact'ı: Surefire XML raporları + JaCoCo HTML kapsama raporu
 
+## Veritabanı ve API (Aşama 3)
+
+**Veritabanı nerede?** Veriler yalnızca bizim tarafımızda durur:
+- Lokal geliştirme: `compose.yaml` ile kendi bilgisayarımızdaki Docker'da PostgreSQL (`internmeet-db` volume'ü).
+- Testler: Testcontainers her test çalıştırmasında geçici, boş bir PostgreSQL açar ve sonra siler (lokalde ve CI'da).
+- Repoda yalnızca şema (`db/migration`) bulunur; veri ve gerçek şifreler repoya girmez
+  (`application-local.properties` git'e eklenmez, örneği `.example` dosyasındadır).
+
+Şema Flyway ile yönetilir, Hibernate yalnızca doğrular (`ddl-auto=validate`). Bazı kurallar veritabanında da korunur:
+`uk_applications_listing_student` (Kural 4), `ck_listings_quota`. Kural 3 için kabul ve başvuru sırasında ilan satırı
+kilitlenir (`PESSIMISTIC_WRITE`), böylece eşzamanlı kabuller kontenjanı aşamaz.
+
+**Kimlik doğrulama:** HTTP Basic (web arayüzündeki form girişi Aşama 5'te). Admin ve kariyer merkezi hesapları
+kayıtla açılamaz; uygulama açılışta `BOOTSTRAP_*` ortam değişkenlerinden oluşturur.
+
+| Yol | Erişim | Açıklama |
+|---|---|---|
+| `POST /api/auth/register` | herkes | Öğrenci/şirket kaydı |
+| `GET /api/listings`, `GET /api/listings/{id}` | herkes | Yayındaki ilanlar |
+| `GET /api/me` | giriş yapmış | Oturum bilgisi |
+| `GET/PUT /api/student/cv` | öğrenci | CV (yanıtta `complete`, `missingFields`) |
+| `POST/GET /api/student/applications`, `POST /api/student/applications/{id}/withdraw` | öğrenci | Başvuru, başvurularım, geri çekme |
+| `POST/GET /api/company/profile` | şirket | Şirket profili |
+| `POST/GET /api/company/listings`, `POST .../{id}/publish`, `POST .../{id}/close` | şirket | İlan yönetimi |
+| `GET /api/company/listings/{id}/applications`, `PATCH /api/company/applications/{id}/status` | şirket | Başvuru değerlendirme |
+| `GET /api/career-center/companies/pending`, `POST .../{id}/approve`, `POST .../{id}/reject` | kariyer merkezi | Şirket onayı |
+| `GET /api/career-center/listings/{id}/applications` | kariyer merkezi | Denetim |
+| `PATCH /api/admin/users/{id}/role` | admin | Rol değiştirme |
+
+Hatalar RFC 9457 biçiminde döner; gövdedeki `code` hata kodunu, `rule` README §3.2 kural numarasını verir.
+HTTP kodları: 400 geçersiz girdi, 401 giriş yok, 403 yetki yok / başkasının kaydı, 404 yok, 409 çakışma, 422 iş kuralı ihlali.
+
 ## Kurallar
 - Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon (`./mvnw verify`).
 - Herhangi bir job başarısız olursa sonraki job'lar çalışmaz, deploy yapılmaz.
@@ -69,8 +100,9 @@ Pipeline'da `unit-test` job'u şunları üretir:
 
 ## Lokal çalıştırma
 ```bash
-./mvnw spring-boot:run      # uygulama: http://localhost:8080
+cp src/main/resources/application-local.properties.example src/main/resources/application-local.properties
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # Docker açık olmalı; http://localhost:8080
 ./mvnw test                 # birim testleri
-./mvnw verify               # birim + entegrasyon testleri
+./mvnw verify               # birim + entegrasyon testleri (Docker gerekir)
 ```
 Windows'ta `./mvnw` yerine `mvnw.cmd` kullanılır.

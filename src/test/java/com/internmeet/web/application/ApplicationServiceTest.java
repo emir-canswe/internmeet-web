@@ -79,6 +79,7 @@ class ApplicationServiceTest {
         when(companyService.getByOwner(COMPANY_USER)).thenReturn(company);
         when(companyService.getByOwner(OTHER_COMPANY_USER)).thenReturn(otherCompany);
         when(listingService.getById(LISTING)).thenReturn(listing);
+        when(listingService.getByIdForUpdate(LISTING)).thenReturn(listing);
         when(cvService.findByStudent(STUDENT)).thenReturn(Optional.of(TestCvs.complete(STUDENT)));
         when(applications.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -115,14 +116,14 @@ class ApplicationServiceTest {
 
         @Test
         void yayinlanmamisIlanaBasvurulamaz() {
-            when(listingService.getById(LISTING)).thenReturn(TestListings.draft(LISTING, 10, QUOTA, TODAY.plusDays(7)));
+            when(listingService.getByIdForUpdate(LISTING)).thenReturn(TestListings.draft(LISTING, 10, QUOTA, TODAY.plusDays(7)));
 
             assertViolates(ErrorCode.LISTING_NOT_OPEN, () -> service.apply(STUDENT, LISTING));
         }
 
         @Test
         void kapatilmisIlanaBasvurulamaz() {
-            when(listingService.getById(LISTING)).thenReturn(TestListings.closed(LISTING, company, QUOTA, TODAY.plusDays(7)));
+            when(listingService.getByIdForUpdate(LISTING)).thenReturn(TestListings.closed(LISTING, company, QUOTA, TODAY.plusDays(7)));
 
             assertViolates(ErrorCode.LISTING_NOT_OPEN, () -> service.apply(STUDENT, LISTING));
         }
@@ -130,7 +131,7 @@ class ApplicationServiceTest {
         @Test
         @DisplayName("Kural 6 - son tarihi geçen ilana başvurulamaz")
         void sonTarihiGecenIlanaBasvurulamaz() {
-            when(listingService.getById(LISTING)).thenReturn(TestListings.published(LISTING, company, QUOTA, TODAY.minusDays(1)));
+            when(listingService.getByIdForUpdate(LISTING)).thenReturn(TestListings.published(LISTING, company, QUOTA, TODAY.minusDays(1)));
 
             assertViolates(ErrorCode.DEADLINE_PASSED, () -> service.apply(STUDENT, LISTING));
             verify(applications, never()).save(any());
@@ -139,7 +140,7 @@ class ApplicationServiceTest {
         @Test
         @DisplayName("Kural 6 - son tarih günü başvuru yapılabilir")
         void sonTarihGunuBasvurulabilir() {
-            when(listingService.getById(LISTING)).thenReturn(TestListings.published(LISTING, company, QUOTA, TODAY));
+            when(listingService.getByIdForUpdate(LISTING)).thenReturn(TestListings.published(LISTING, company, QUOTA, TODAY));
 
             assertThat(service.apply(STUDENT, LISTING).getStatus()).isEqualTo(ApplicationStatus.PENDING);
         }

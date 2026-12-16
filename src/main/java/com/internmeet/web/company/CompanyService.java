@@ -3,6 +3,7 @@ package com.internmeet.web.company;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
@@ -11,6 +12,7 @@ import com.internmeet.web.user.User;
 import com.internmeet.web.user.UserService;
 
 @Service
+@Transactional
 public class CompanyService {
 
     private final CompanyRepository companies;

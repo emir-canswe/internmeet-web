@@ -1,13 +1,10 @@
 package com.internmeet.web.application;
 
 import java.util.List;
-import java.util.Optional;
 
-public interface ApplicationRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    Application save(Application application);
-
-    Optional<Application> findById(Long id);
+public interface ApplicationRepository extends JpaRepository<Application, Long> {
 
     boolean existsByListingIdAndStudentId(Long listingId, Long studentId);
 

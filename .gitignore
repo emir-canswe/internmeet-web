@@ -34,3 +34,7 @@ build/
 
 ### Logs ###
 *.log
+
+### Lokal ayarlar (sifreler) - repoya girmez ###
+src/main/resources/application-local.properties
+.env

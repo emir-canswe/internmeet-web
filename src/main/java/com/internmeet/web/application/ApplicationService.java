@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
@@ -20,6 +21,7 @@ import com.internmeet.web.user.User;
 import com.internmeet.web.user.UserService;
 
 @Service
+@Transactional
 public class ApplicationService {
 
     private final ApplicationRepository applications;
@@ -42,7 +44,7 @@ public class ApplicationService {
     /** Öğrencinin ilana başvurması. Kural 3, 4, 5 ve 6 burada uygulanır. */
     public Application apply(Long studentId, Long listingId) {
         userService.getById(studentId).requireRole(Role.STUDENT);
-        InternshipListing listing = listingService.getById(listingId);
+        InternshipListing listing = listingService.getByIdForUpdate(listingId);
 
         if (!listing.isPublished()) {
             throw new DomainException(ErrorCode.LISTING_NOT_OPEN, "Bu ilan başvuruya açık değil.");
@@ -69,7 +71,7 @@ public class ApplicationService {
     public Application changeStatus(Long actorId, Long applicationId, ApplicationStatus next) {
         userService.getById(actorId).requireRole(Role.COMPANY);
         Application application = getById(applicationId);
-        InternshipListing listing = listingService.getById(application.getListingId());
+        InternshipListing listing = listingService.getByIdForUpdate(application.getListingId());
         requireListingOwner(actorId, listing);
 
         if (next == ApplicationStatus.ACCEPTED && isQuotaFull(listing)) {
@@ -102,6 +104,7 @@ public class ApplicationService {
         return applications.findByListingId(listingId);
     }
 
+    @Transactional(readOnly = true)
     public List<Application> listForStudent(Long studentId) {
         userService.getById(studentId).requireRole(Role.STUDENT);
         return applications.findByStudentId(studentId);

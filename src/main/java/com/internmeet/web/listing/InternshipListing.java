@@ -2,11 +2,18 @@ package com.internmeet.web.listing;
 
 import java.time.LocalDate;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+
 import com.internmeet.web.common.BaseEntity;
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.common.ErrorCode;
 import com.internmeet.web.company.Company;
 
+@Entity
+@Table(name = "listings")
 public class InternshipListing extends BaseEntity {
 
     private Long companyId;
@@ -15,6 +22,7 @@ public class InternshipListing extends BaseEntity {
     private String city;
     private int quota;
     private LocalDate deadline;
+    @Enumerated(EnumType.STRING)
     private ListingStatus status = ListingStatus.DRAFT;
 
     protected InternshipListing() {

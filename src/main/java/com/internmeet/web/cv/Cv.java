@@ -3,8 +3,19 @@ package com.internmeet.web.cv;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+
 import com.internmeet.web.common.BaseEntity;
 
+@Entity
+@Table(name = "cvs")
 public class Cv extends BaseEntity {
 
     private Long studentId;
@@ -14,6 +25,10 @@ public class Cv extends BaseEntity {
     private String university;
     private String department;
     private Integer graduationYear;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "cv_skills", joinColumns = @JoinColumn(name = "cv_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "skill")
     private List<String> skills = new ArrayList<>();
     private String about;
 

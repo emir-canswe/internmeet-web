@@ -2,11 +2,9 @@ package com.internmeet.web.user;
 
 import java.util.Optional;
 
-public interface UserRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    User save(User user);
-
-    Optional<User> findById(Long id);
+public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
 

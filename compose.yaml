@@ -1,0 +1,15 @@
+# Lokal geliştirme veritabanı. "./mvnw spring-boot:run" çalışınca Spring Boot bunu otomatik başlatır.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: internmeet
+      POSTGRES_USER: internmeet
+      POSTGRES_PASSWORD: internmeet
+    ports:
+      - "5432:5432"
+    volumes:
+      - internmeet-db:/var/lib/postgresql/data
+
+volumes:
+  internmeet-db:
