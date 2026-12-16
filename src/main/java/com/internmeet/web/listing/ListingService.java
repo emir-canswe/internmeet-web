@@ -1,0 +1,80 @@
+package com.internmeet.web.listing;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+
+import com.internmeet.web.common.DomainException;
+import com.internmeet.web.common.ErrorCode;
+import com.internmeet.web.company.Company;
+import com.internmeet.web.company.CompanyService;
+import com.internmeet.web.user.Role;
+import com.internmeet.web.user.UserService;
+
+@Service
+public class ListingService {
+
+    private final ListingRepository listings;
+    private final CompanyService companyService;
+    private final UserService userService;
+    private final Clock clock;
+
+    public ListingService(ListingRepository listings, CompanyService companyService,
+            UserService userService, Clock clock) {
+        this.listings = listings;
+        this.companyService = companyService;
+        this.userService = userService;
+        this.clock = clock;
+    }
+
+    /** Şirket yetkilisi taslak ilan oluşturur. Onay beklerken de taslak hazırlanabilir. */
+    public InternshipListing createDraft(Long actorId, ListingData data) {
+        userService.getById(actorId).requireRole(Role.COMPANY);
+        Company company = companyService.getByOwner(actorId);
+        validate(data);
+        return listings.save(new InternshipListing(company.getId(), data));
+    }
+
+    /** Kural 2: yayınlamak için şirketin onaylı olması gerekir. */
+    public InternshipListing publish(Long actorId, Long listingId) {
+        userService.getById(actorId).requireRole(Role.COMPANY);
+        Company company = companyService.getByOwner(actorId);
+        InternshipListing listing = getById(listingId);
+        listing.publish(company);
+        return listings.save(listing);
+    }
+
+    public InternshipListing close(Long actorId, Long listingId) {
+        userService.getById(actorId).requireRole(Role.COMPANY);
+        Company company = companyService.getByOwner(actorId);
+        InternshipListing listing = getById(listingId);
+        if (!listing.getCompanyId().equals(company.getId())) {
+            throw new DomainException(ErrorCode.NOT_LISTING_OWNER, "Bu ilan şirketinize ait değil.");
+        }
+        listing.close();
+        return listings.save(listing);
+    }
+
+    /** Misafirler dahil herkesin gördüğü yayındaki ilanlar. */
+    public List<InternshipListing> listPublished() {
+        return listings.findByStatus(ListingStatus.PUBLISHED);
+    }
+
+    public InternshipListing getById(Long id) {
+        return listings.findById(id).orElseThrow(() -> DomainException.notFound("İlan", id));
+    }
+
+    private void validate(ListingData data) {
+        if (data == null || data.title() == null || data.title().isBlank()) {
+            throw new DomainException(ErrorCode.INVALID_INPUT, "İlan başlığı boş olamaz.");
+        }
+        if (data.quota() < 1) {
+            throw new DomainException(ErrorCode.INVALID_INPUT, "Kontenjan en az 1 olmalıdır.");
+        }
+        if (data.deadline() == null || data.deadline().isBefore(LocalDate.now(clock))) {
+            throw new DomainException(ErrorCode.INVALID_INPUT, "Son başvuru tarihi bugünden önce olamaz.");
+        }
+    }
+}

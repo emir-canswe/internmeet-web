@@ -10,7 +10,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | Aşama | Ne yapılır | Pipeline job'u | Durum |
 |---|---|---|---|
 | **0. İskelet ve pipeline** | Spring Boot projesi, Maven Wrapper, GitHub Actions'ta 6 aşamalı ve birbirine bağlı (`needs`) workflow | Tümü (sonraki aşamalar yer tutucu) | ✅ |
-| **1. Alan modeli ve iş kuralları** | Kullanıcı, rol, şirket, ilan, CV, başvuru; README §3.2'deki 8 iş kuralı servis katmanında | – | ⏳ |
+| **1. Alan modeli ve iş kuralları** | Kullanıcı, rol, şirket, ilan, CV, başvuru; README §3.2'deki 8 iş kuralı servis katmanında | – | ✅ |
 | **2. Unit Test** | JUnit 5 + Mockito ile iş kurallarının birim testleri (kontenjan, durum geçişleri, tek başvuru, son tarih, CV doluluğu) | `unit-test` | ⏳ |
 | **3. Veritabanı ve API** | PostgreSQL + Spring Data JPA, REST uç noktaları, Spring Security ile rol bazlı yetki | – | ⏳ |
 | **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ⏳ |
@@ -18,6 +18,28 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ⏳ |
 | **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ⏳ |
 | **8. Deploy** | Docker imajı, barındırma servisine otomatik deploy, deploy sonrası sağlık kontrolü (`/actuator/health`) | `deploy` | ⏳ |
+
+## İş kurallarının koddaki yeri
+
+Kural ihlallerinde `DomainException` fırlatılır; hangi kuralın ihlal edildiği `ErrorCode` ile belirtilir
+(`ErrorCode.rule()` README §3.2'deki kural numarasını verir).
+
+| # | İş kuralı | Uygulandığı yer | ErrorCode |
+|---|---|---|---|
+| 1 | Kayıtta yalnızca öğrenci/şirket; kullanıcı kendi rolünü değiştiremez | `UserService.register`, `UserService.changeRole` | `ROLE_NOT_ALLOWED_AT_REGISTRATION`, `ROLE_CHANGE_FORBIDDEN` |
+| 2 | Onaysız şirket ilan yayınlayamaz | `InternshipListing.publish`, `CompanyService.approve` | `COMPANY_NOT_APPROVED` |
+| 3 | Kabul sayısı kontenjanı aşamaz | `ApplicationService.changeStatus`, `ApplicationService.apply` | `QUOTA_FULL` |
+| 4 | Aynı ilana tek başvuru | `ApplicationService.apply` | `DUPLICATE_APPLICATION` |
+| 5 | CV zorunlu alanları dolu olmalı | `Cv.missingRequiredFields`, `ApplicationService.apply` | `CV_INCOMPLETE` |
+| 6 | Son tarihi geçen ilana başvurulamaz | `InternshipListing.isDeadlinePassed`, `ApplicationService.apply` | `DEADLINE_PASSED`, `LISTING_NOT_OPEN` |
+| 7 | Sabit durum geçişleri, öğrenci geri çekebilir | `ApplicationStatus.allowedNext`, `Application.moveTo`, `Application.withdraw` | `INVALID_STATUS_TRANSITION` |
+| 8 | Şirket yalnızca kendi ilanının başvurularını görür | `ApplicationService.listForListing`, `ApplicationService.changeStatus` | `NOT_LISTING_OWNER` |
+
+Notlar:
+- Durum geçişleri README'deki gibi katıdır: `PENDING → IN_REVIEW → INTERVIEW → ACCEPTED / REJECTED`. Şirket bir adım atlayamaz.
+- Kariyer merkezi ve admin, denetim amacıyla tüm ilanların başvurularını görebilir.
+- Zamana bağlı kurallar `Clock` üzerinden çalışır; testlerde sabit tarih verilebilir.
+- Aşama 3'e kadar veriler bellekte (`InMemory*Repository`) tutulur. Repository arayüzleri Spring Data isimlendirmesiyle yazıldı, JPA'ya geçiş için hazır.
 
 ## Kurallar
 - Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon (`./mvnw verify`).
