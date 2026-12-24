@@ -1,5 +1,7 @@
 package com.internmeet.web.user;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -62,6 +64,13 @@ public class UserService {
         User target = getById(targetUserId);
         target.changeRole(newRole);
         return users.save(target);
+    }
+
+    /** Admin paneli için tüm kullanıcılar. */
+    @Transactional(readOnly = true)
+    public List<User> listAll(Long actorId) {
+        getById(actorId).requireRole(Role.ADMIN);
+        return users.findAll().stream().sorted(Comparator.comparing(User::getId)).toList();
     }
 
     public User getById(Long id) {

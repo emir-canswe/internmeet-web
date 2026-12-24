@@ -14,7 +14,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | **2. Unit Test** | JUnit 5 + Mockito ile iş kurallarının birim testleri (kontenjan, durum geçişleri, tek başvuru, son tarih, CV doluluğu) | `unit-test` | ✅ |
 | **3. Veritabanı ve API** | PostgreSQL + Spring Data JPA, REST uç noktaları, Spring Security ile rol bazlı yetki | – | ✅ |
 | **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ✅ |
-| **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ⏳ |
+| **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ✅ |
 | **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ⏳ |
 | **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ⏳ |
 | **8. Deploy** | Docker imajı, barındırma servisine otomatik deploy, deploy sonrası sağlık kontrolü (`/actuator/health`) | `deploy` | ⏳ |
@@ -72,7 +72,7 @@ Pipeline'da `unit-test` job'u şunları üretir:
 `uk_applications_listing_student` (Kural 4), `ck_listings_quota`. Kural 3 için kabul ve başvuru sırasında ilan satırı
 kilitlenir (`PESSIMISTIC_WRITE`), böylece eşzamanlı kabuller kontenjanı aşamaz.
 
-**Kimlik doğrulama:** HTTP Basic (web arayüzündeki form girişi Aşama 5'te). Admin ve kariyer merkezi hesapları
+**Kimlik doğrulama:** API'de HTTP Basic; web arayüzünde form girişi (Aşama 5). Admin ve kariyer merkezi hesapları
 kayıtla açılamaz; uygulama açılışta `BOOTSTRAP_*` ortam değişkenlerinden oluşturur.
 
 | Yol | Erişim | Açıklama |
@@ -107,6 +107,24 @@ hem doğrudan veritabanından doğrulanır.
 
 `ConcurrencyIT`'nin gerçekten hata yakaladığı denendi: ilan satır kilidi kaldırıldığında kontenjanı 2 olan ilanda
 3, 6 ve 4 başvuru kabul edildi ve test başarısız oldu.
+
+## Web arayüzü (Aşama 5)
+
+Thymeleaf ile sunucu tarafında üretilen sayfalar. İki güvenlik zinciri vardır: `/api/**` için HTTP Basic (oturumsuz,
+CSRF yok), web için form girişi + oturum + CSRF koruması. Girişten sonra herkes kendi rolünün paneline gider.
+
+| Sayfa | Erişim | İşlev |
+|---|---|---|
+| `/`, `/listings/{id}` | herkes | Yayındaki ilanlar ve ilan detayı (öğrenciye "Başvur" butonu) |
+| `/register`, `/login` | herkes | Kayıt (yalnızca öğrenci/şirket) ve giriş |
+| `/student/cv`, `/student/applications` | öğrenci | CV (eksik alanlar gösterilir), başvurular ve geri çekme |
+| `/company`, `/company/listings/new`, `/company/listings/{id}/applications` | şirket | Profil, onay durumu, ilanlar, başvuranların CV'leri ve durum butonları |
+| `/career-center` | kariyer merkezi | Onay bekleyen şirketler: onayla / gerekçeyle reddet |
+| `/admin/users` | admin | Kullanıcılar ve rol değiştirme (kendi satırında form yok) |
+
+İş kuralı hataları sayfada mesaj olarak gösterilir (`#flash-error`, `data-code` = ErrorCode). Selenium testleri için
+önemli öğelerin sabit `id`/`class` değerleri vardır (`#apply-button`, `.publish-button`, `.status-button[data-next]` vb.).
+`WebPagesIT` (21 test): form girişi ve yönlendirme, CSRF, rol bazlı sayfa erişimi, formlardaki kural mesajları, tüm sayfaların açılması.
 
 ## Kurallar
 - Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon (`./mvnw verify`).

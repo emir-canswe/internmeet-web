@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${listing.title})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1 id="listing-title" th:text="${listing.title}">Başlık</h1>
+    <p class="lead">
+        <span id="listing-company" th:text="${company.name}">Şirket</span> ·
+        <span th:text="${listing.city}">Şehir</span>
+    </p>
+    <div class="card">
+        <p th:text="${listing.description}">Açıklama</p>
+        <p class="meta">
+            Kontenjan: <strong id="listing-quota" th:text="${listing.quota}">1</strong> ·
+            Son başvuru: <strong id="listing-deadline"
+                                 th:text="${#temporals.format(listing.deadline, 'dd.MM.yyyy')}">01.01.2027</strong>
+        </p>
+    </div>
+
+    <form th:if="${currentUser != null and currentUser.role.name() == 'STUDENT'}"
+          th:action="@{/student/listings/{id}/apply(id=${listing.id})}" method="post">
+        <button id="apply-button" type="submit" class="btn">Başvur</button>
+    </form>
+    <p th:if="${currentUser == null}" class="muted">
+        Başvurmak için <a id="login-to-apply" th:href="@{/login}">giriş yapın</a> veya
+        <a th:href="@{/register}">öğrenci olarak kayıt olun</a>.
+    </p>
+</main>
+</body>
+</html>

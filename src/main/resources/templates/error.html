@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Hata · InternMeet</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<main class="container">
+    <h1 id="error-status" th:text="${status}">Hata</h1>
+    <p class="lead" th:text="${status == 404 ? 'Aradığınız sayfa bulunamadı.' : (status == 403 ? 'Bu sayfaya erişim yetkiniz yok.' : 'Beklenmeyen bir hata oluştu.')}">
+        Beklenmeyen bir hata oluştu.</p>
+    <p th:if="${message}" id="error-message" class="muted" th:text="${message}">Ayrıntı</p>
+    <a class="btn" th:href="@{/}">Ana sayfaya dön</a>
+</main>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Başvurular')}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments :: flash}"></div>
+    <a th:href="@{/company}">← Şirket paneli</a>
+    <h1 id="listing-title" th:text="${listing.title}">İlan</h1>
+    <p class="lead">Kontenjan: <span id="listing-quota" th:text="${listing.quota}">1</span></p>
+
+    <div th:if="${#lists.isEmpty(applications)}" id="no-applications" class="empty">Bu ilana henüz başvuru yok.</div>
+
+    <article th:each="a : ${applications}" class="card application-card" th:attr="data-application-id=${a.id}"
+             th:with="cv=${cvs[a.studentId]}">
+        <div class="card-row">
+            <div>
+                <h3 class="applicant-name" th:text="${cv != null ? cv.fullName : 'Öğrenci #' + a.studentId}">Ad</h3>
+                <div class="meta" th:if="${cv != null}">
+                    <span th:text="${cv.university}">Üniversite</span> · <span th:text="${cv.department}">Bölüm</span> ·
+                    <span th:text="${cv.graduationYear}">2027</span> mezunu
+                </div>
+                <div class="meta" th:if="${cv != null}">
+                    Yetenekler: <span th:text="${#strings.listJoin(cv.skills, ', ')}">Java</span> ·
+                    <span th:text="${cv.email}">e-posta</span> · <span th:text="${cv.phone}">telefon</span>
+                </div>
+            </div>
+            <span class="tag application-status" th:classappend="'tag-' + ${a.status}"
+                  th:attr="data-status=${a.status}" th:text="${@labels.application(a.status)}">Durum</span>
+        </div>
+        <div class="actions" th:unless="${a.status.isFinal()}">
+            <form th:each="next : ${a.status.allowedNext()}"
+                  th:action="@{/company/applications/{id}/status(id=${a.id})}" method="post" class="inline">
+                <input type="hidden" name="status" th:value="${next}">
+                <input type="hidden" name="listingId" th:value="${listing.id}">
+                <button type="submit" class="btn btn-small status-button"
+                        th:classappend="${next.name() == 'REJECTED'} ? 'btn-danger' : ''"
+                        th:attr="data-next=${next}" th:text="${@labels.application(next)}">Sonraki</button>
+            </form>
+        </div>
+    </article>
+</main>
+</body>
+</html>

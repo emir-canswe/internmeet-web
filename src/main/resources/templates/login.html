@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Giriş')}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1>Giriş yap</h1>
+    <div th:if="${param.error}" id="login-error" class="alert alert-error">E-posta veya şifre hatalı.</div>
+    <form th:action="@{/login}" method="post" class="stack" id="login-form">
+        <label>E-posta <input id="email" name="email" type="email" required autofocus></label>
+        <label>Şifre <input id="password" name="password" type="password" required></label>
+        <button id="login-button" type="submit" class="btn">Giriş yap</button>
+    </form>
+    <p class="muted">Hesabınız yok mu? <a th:href="@{/register}">Kayıt olun</a>.</p>
+</main>
+</body>
+</html>

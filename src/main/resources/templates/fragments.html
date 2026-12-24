@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · InternMeet'">InternMeet</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<header th:fragment="header" class="topbar">
+    <div class="container topbar-inner">
+        <a class="brand" th:href="@{/}" id="nav-home">InternMeet</a>
+        <nav class="nav">
+            <a th:href="@{/}">İlanlar</a>
+            <th:block th:if="${currentUser != null and currentUser.role.name() == 'STUDENT'}">
+                <a id="nav-cv" th:href="@{/student/cv}">CV'm</a>
+                <a id="nav-applications" th:href="@{/student/applications}">Başvurularım</a>
+            </th:block>
+            <a th:if="${currentUser != null and currentUser.role.name() == 'COMPANY'}" id="nav-company"
+               th:href="@{/company}">Şirket Paneli</a>
+            <a th:if="${currentUser != null and currentUser.role.name() == 'CAREER_CENTER'}" id="nav-career-center"
+               th:href="@{/career-center}">Şirket Onayları</a>
+            <a th:if="${currentUser != null and currentUser.role.name() == 'ADMIN'}" id="nav-admin"
+               th:href="@{/admin/users}">Kullanıcılar</a>
+        </nav>
+        <div class="nav-user">
+            <th:block th:if="${currentUser == null}">
+                <a id="nav-login" th:href="@{/login}">Giriş</a>
+                <a id="nav-register" class="btn btn-small" th:href="@{/register}">Kayıt ol</a>
+            </th:block>
+            <th:block th:if="${currentUser != null}">
+                <span id="nav-user-email" class="muted" th:text="${currentUser.email}">e-posta</span>
+                <span class="tag" th:text="${@labels.role(currentUser.role)}">Rol</span>
+                <form th:action="@{/logout}" method="post" class="inline">
+                    <button id="logout-button" type="submit" class="btn btn-small btn-ghost">Çıkış</button>
+                </form>
+            </th:block>
+        </div>
+    </div>
+</header>
+
+<div th:fragment="flash">
+    <div th:if="${success}" id="flash-success" class="alert alert-success" th:text="${success}">Başarılı</div>
+    <div th:if="${error}" id="flash-error" class="alert alert-error" th:attr="data-code=${errorCode}"
+         th:text="${error}">Hata</div>
+</div>
+
+</body>
+</html>

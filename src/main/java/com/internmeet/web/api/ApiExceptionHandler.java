@@ -18,7 +18,7 @@ import com.internmeet.web.common.ErrorCode;
  * Hataları RFC 9457 "problem detail" biçiminde döndürür. Gövdede "code" (ErrorCode)
  * ve "rule" (README §3.2 kural numarası) alanları bulunur; testler ve AI ajanı bunlara bakar.
  */
-@RestControllerAdvice(basePackages = "com.internmeet.web")
+@RestControllerAdvice(basePackageClasses = ApiExceptionHandler.class)
 public class ApiExceptionHandler {
 
     static final HttpStatusCode UNPROCESSABLE = HttpStatusCode.valueOf(422);

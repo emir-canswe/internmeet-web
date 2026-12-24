@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Kayıt')}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments :: flash}"></div>
+    <h1>Kayıt ol</h1>
+    <p class="lead">Öğrenci olarak staj ilanlarına başvurabilir, şirket olarak ilan açabilirsiniz.</p>
+    <form th:action="@{/register}" method="post" class="stack" id="register-form">
+        <label>Ad soyad <input id="fullName" name="fullName" th:value="${fullName}" required></label>
+        <label>E-posta <input id="email" name="email" type="email" th:value="${email}" required></label>
+        <label>Şifre (en az 8 karakter) <input id="password" name="password" type="password" required></label>
+        <label>Hesap türü
+            <select id="role" name="role" required>
+                <option value="STUDENT" th:selected="${role == null or role.name() == 'STUDENT'}">Öğrenci</option>
+                <option value="COMPANY" th:selected="${role != null and role.name() == 'COMPANY'}">Şirket</option>
+            </select>
+        </label>
+        <button id="register-button" type="submit" class="btn">Kayıt ol</button>
+    </form>
+</main>
+</body>
+</html>
