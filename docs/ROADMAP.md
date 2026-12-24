@@ -13,7 +13,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | **1. Alan modeli ve iş kuralları** | Kullanıcı, rol, şirket, ilan, CV, başvuru; README §3.2'deki 8 iş kuralı servis katmanında | – | ✅ |
 | **2. Unit Test** | JUnit 5 + Mockito ile iş kurallarının birim testleri (kontenjan, durum geçişleri, tek başvuru, son tarih, CV doluluğu) | `unit-test` | ✅ |
 | **3. Veritabanı ve API** | PostgreSQL + Spring Data JPA, REST uç noktaları, Spring Security ile rol bazlı yetki | – | ✅ |
-| **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ⏳ |
+| **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ✅ |
 | **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ⏳ |
 | **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ⏳ |
 | **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ⏳ |
@@ -91,6 +91,22 @@ kayıtla açılamaz; uygulama açılışta `BOOTSTRAP_*` ortam değişkenlerinde
 
 Hatalar RFC 9457 biçiminde döner; gövdedeki `code` hata kodunu, `rule` README §3.2 kural numarasını verir.
 HTTP kodları: 400 geçersiz girdi, 401 giriş yok, 403 yetki yok / başkasının kaydı, 404 yok, 409 çakışma, 422 iş kuralı ihlali.
+
+## Entegrasyon testleri (Aşama 4)
+
+Her test tüm Spring katmanlarıyla ve Testcontainers'ın açtığı gerçek PostgreSQL ile çalışır; istekler MockMvc
+üzerinden gerçek HTTP Basic girişiyle (BCrypt) gider. Her test boş veritabanıyla başlar. Sonuçlar hem API yanıtından
+hem doğrudan veritabanından doğrulanır.
+
+| Test sınıfı | Kapsam |
+|---|---|
+| `AuthAndSecurityIT` | Kural 1; kayıt doğrulamaları, şifrenin hash'li saklanması, 401/403, rollerin birbirinin uçlarına erişememesi |
+| `CompanyAndListingIT` | Kural 2; onay/red akışı, taslak ve kapalı ilanların görünmemesi, ilan sahipliği, DB kontenjan kısıtı |
+| `ApplicationFlowIT` | Kural 3-8; CV'nin kalıcılığı, başvuru, tam durum akışı, kontenjan, son tarih, başka şirket/öğrenci erişimi |
+| `ConcurrencyIT` | Aynı anda gelen kabullerde kontenjanın aşılmaması (Kural 3), aynı anda gelen başvurulardan tek kayıt (Kural 4) |
+
+`ConcurrencyIT`'nin gerçekten hata yakaladığı denendi: ilan satır kilidi kaldırıldığında kontenjanı 2 olan ilanda
+3, 6 ve 4 başvuru kabul edildi ve test başarısız oldu.
 
 ## Kurallar
 - Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon (`./mvnw verify`).

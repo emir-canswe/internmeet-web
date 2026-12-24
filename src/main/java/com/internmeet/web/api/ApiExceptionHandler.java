@@ -6,6 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -33,6 +34,12 @@ public class ApiExceptionHandler {
                 .map(e -> e.getField() + ": " + e.getDefaultMessage())
                 .collect(Collectors.joining("; "));
         return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_INPUT, message);
+    }
+
+    /** Okunamayan JSON gövdesi (bozuk JSON, bilinmeyen durum/rol değeri, hatalı tarih). */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ProblemDetail handleUnreadable(HttpMessageNotReadableException ex) {
+        return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_INPUT, "İstek gövdesi okunamadı veya geçersiz değer içeriyor.");
     }
 
     /** Eşzamanlı isteklerde servis kontrolünü aşan durumlar veritabanı kısıtlarına takılır. */
