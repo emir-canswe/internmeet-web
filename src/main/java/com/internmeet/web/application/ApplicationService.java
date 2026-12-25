@@ -115,7 +115,7 @@ public class ApplicationService {
     }
 
     private boolean isQuotaFull(InternshipListing listing) {
-        return applications.countByListingIdAndStatus(listing.getId(), ApplicationStatus.ACCEPTED) >= listing.getQuota();
+        return applications.countByListingIdAndStatus(listing.getId(), ApplicationStatus.ACCEPTED) > listing.getQuota();
     }
 
     private void requireListingOwner(Long actorId, InternshipListing listing) {
