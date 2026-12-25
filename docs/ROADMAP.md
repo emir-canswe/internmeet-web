@@ -15,7 +15,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | **3. Veritabanı ve API** | PostgreSQL + Spring Data JPA, REST uç noktaları, Spring Security ile rol bazlı yetki | – | ✅ |
 | **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ✅ |
 | **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ✅ |
-| **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ⏳ |
+| **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ✅ |
 | **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ⏳ |
 | **8. Deploy** | Docker imajı, barındırma servisine otomatik deploy, deploy sonrası sağlık kontrolü (`/actuator/health`) | `deploy` | ⏳ |
 
@@ -126,8 +126,27 @@ CSRF yok), web için form girişi + oturum + CSRF koruması. Girişten sonra her
 önemli öğelerin sabit `id`/`class` değerleri vardır (`#apply-button`, `.publish-button`, `.status-button[data-next]` vb.).
 `WebPagesIT` (21 test): form girişi ve yönlendirme, CSRF, rol bazlı sayfa erişimi, formlardaki kural mesajları, tüm sayfaların açılması.
 
+## E2E testleri (Aşama 6)
+
+Uygulama gerçek bir HTTP sunucusunda (rastgele port) ve Testcontainers'ın açtığı geçici PostgreSQL ile ayağa kalkar;
+testler Selenium WebDriver ile gerçek bir Chrome'u (headless) kullanır. Bir kullanıcı gibi davranırlar: sayfaları açar,
+formları doldurur, butonlara tıklar ve ekranda görünen mesajı, durumu ve hata kodunu doğrular. Kayıtla açılamayan
+kariyer merkezi hesabı dışında tüm veriler arayüzden oluşturulur. Her test boş veritabanı ve oturumsuz tarayıcıyla başlar.
+
+| Test sınıfı | Senaryolar |
+|---|---|
+| `StudentJourneyE2E` | Misafirin ilanları görmesi ve girişe yönlendirilmesi; kayıt → giriş → CV'siz başvuru reddi (Kural 5) → eksik CV → tam CV → başvuru → tekrar başvuru reddi (Kural 4); geri çekme (Kural 7); son tarihi geçmiş ilan (Kural 6); hatalı şifre ve rol yetkisi |
+| `CompanyJourneyE2E` | Onaysız şirketin yayınlayamaması → kariyer merkezi onayı → yayın ve ana sayfada görünme (Kural 2); gerekçeli red; başvuruların adım adım değerlendirilmesi, yalnızca izinli durum butonları, kontenjan dolunca kabul reddi ve öğrencinin sonucu görmesi (Kural 3, 7); başka şirketin başvurularına erişememe (Kural 8); ilan kapatma |
+
+- Ortak adımlar (giriş, kayıt, CV doldurma, ilan açma vb.) `E2ETestBase` içindedir; testler sayfadaki sabit `id`/`class`
+  değerlerini kullanır, metin ya da sayfa düzenine bağlı değildir.
+- Başarısız olan testin ekran görüntüsü ve sayfa HTML'i `target/e2e-screenshots/` altına kaydedilir
+  (`ScreenshotOnFailure`); CI'da `e2e-test-reports` artifact'ında bulunur.
+- Lokalde tarayıcıyı görerek izlemek için: `./mvnw verify -DskipUnitTests=true -DskipIntegrationTests=true -De2e.headless=false`
+
 ## Kurallar
-- Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon (`./mvnw verify`).
+- Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon, `*E2E.java` → uçtan uca (`./mvnw verify`).
+- CI'da her aşama yalnızca kendi testlerini çalıştırır (`-DskipUnitTests`, `-DskipIntegrationTests`, `-DskipE2ETests`).
 - Herhangi bir job başarısız olursa sonraki job'lar çalışmaz, deploy yapılmaz.
 - Deploy yalnızca `main` dalına push'ta çalışır.
 - Test raporları her çalıştırmada GitHub Actions artifact'ı olarak saklanır.
@@ -137,6 +156,6 @@ CSRF yok), web için form girişi + oturum + CSRF koruması. Girişten sonra her
 cp src/main/resources/application-local.properties.example src/main/resources/application-local.properties
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # Docker açık olmalı; http://localhost:8080
 ./mvnw test                 # birim testleri
-./mvnw verify               # birim + entegrasyon testleri (Docker gerekir)
+./mvnw verify               # birim + entegrasyon + E2E testleri (Docker ve Chrome gerekir)
 ```
 Windows'ta `./mvnw` yerine `mvnw.cmd` kullanılır.

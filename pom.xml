@@ -18,6 +18,9 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- CI'da entegrasyon asamasinda birim testlerini tekrar calistirmamak icin -->
 		<skipUnitTests>false</skipUnitTests>
+		<!-- CI'da her test turunu kendi asamasinda calistirmak icin -->
+		<skipIntegrationTests>false</skipIntegrationTests>
+		<skipE2ETests>false</skipE2ETests>
 		<jacoco.version>0.8.16</jacoco.version>
 	</properties>
 	<dependencies>
@@ -111,6 +114,12 @@
 			<artifactId>testcontainers-postgresql</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- E2E testleri: gercek tarayici (Chrome) kontrolu. Surum Spring Boot BOM'undan gelir. -->
+		<dependency>
+			<groupId>org.seleniumhq.selenium</groupId>
+			<artifactId>selenium-java</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -151,7 +160,7 @@
 					</execution>
 				</executions>
 			</plugin>
-			<!-- Integration Test asamasi: *IT.java siniflari (mvn verify) -->
+			<!-- Integration Test (*IT.java) ve E2E Test (*E2E.java) asamalari (mvn verify) -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-failsafe-plugin</artifactId>
@@ -161,6 +170,30 @@
 							<goal>integration-test</goal>
 							<goal>verify</goal>
 						</goals>
+						<configuration>
+							<skip>${skipIntegrationTests}</skip>
+							<includes>
+								<include>**/*IT.java</include>
+							</includes>
+						</configuration>
+					</execution>
+					<execution>
+						<id>e2e-tests</id>
+						<goals>
+							<goal>integration-test</goal>
+							<goal>verify</goal>
+						</goals>
+						<configuration>
+							<skip>${skipE2ETests}</skip>
+							<includes>
+								<include>**/*E2E.java</include>
+							</includes>
+							<reportsDirectory>${project.build.directory}/e2e-reports</reportsDirectory>
+							<summaryFile>${project.build.directory}/e2e-reports/failsafe-summary.xml</summaryFile>
+							<systemPropertyVariables>
+								<e2e.screenshots>${project.build.directory}/e2e-screenshots</e2e.screenshots>
+							</systemPropertyVariables>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>
