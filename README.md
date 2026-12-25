@@ -48,7 +48,7 @@ Aynı fikrin mobil versiyonu, ayrı bir derste (Mobil Uygulama Geliştirme – P
 | Ders | Flutter ile Mobil Uygulama Geliştirme – Prompt Driven Development | CI/CD ve Yapay Zekâ Destekli Test Otomasyonu |
 | Teknoloji | Flutter, Dart, Firebase (Auth + Firestore) | Java web uygulaması, JUnit, Selenium, CI/CD platformu, LLM |
 | Odak | ≥15 koleksiyon, ≥15 ekran, çoklu rol, backend tarafı yetkilendirme, PDD dokümantasyonu | Test otomasyonu ve otomatik CI/CD pipeline'ı |
-| Repo | https://github.com/emir-canswe/internmeet-mobile | _(açılacak)_ |
+| Repo | https://github.com/emir-canswe/internmeet-mobile | https://github.com/emir-canswe/internmeet-web |
 
 ### 3.1 Mobil projede şu ana kadar yapılanlar
 - Flutter projesi kuruldu (Android + iOS), Clean Architecture + SOLID klasör yapısı oluşturuldu.
@@ -148,20 +148,21 @@ geçilmemesi ve hatanın raporlanması.
 
 ---
 
-## 5. Gereksinimlerin Projedeki Karşılığı (Öneri – kesinleşmedi)
+## 5. Gereksinimlerin Projedeki Karşılığı
 
-> Bu bölüm başlangıç önerisidir. Teknoloji seçimleri tasarım aşamasında kesinleştirilecek ve bu doküman güncellenecektir.
+> Başlangıçta öneri olarak yazılan bu bölüm, yapılan seçimlere göre güncellendi. Aşamaların ayrıntısı ve
+> test sınıflarının listesi: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Hocanın istediği | InternMeet Web'deki önerilen karşılığı |
 |---|---|
-| Java web uygulaması | Spring Boot (REST API + sunucu tarafı web arayüzü), rol bazlı yetkilendirme için Spring Security |
-| Veritabanı | PostgreSQL (testlerde Testcontainers veya H2) |
+| Java web uygulaması | Java 21 + Spring Boot 4: REST API ve Thymeleaf ile sunucu tarafı web arayüzü; Spring Security ile rol bazlı yetki (API'de HTTP Basic, web'de form girişi + CSRF) |
+| Veritabanı | PostgreSQL 17 + Flyway; testlerde Testcontainers ile gerçek PostgreSQL. Veritabanı harici bir servise konmaz. |
 | Unit Test | JUnit 5 + Mockito: iş kuralları (kontenjan kontrolü, durum geçiş politikası, CV doluluk hesabı, validasyonlar) |
 | Integration Test | Spring Boot Test + MockMvc + gerçek veritabanı: API uç noktaları, servis–repository–veritabanı akışı, yetkisiz istek senaryoları |
-| E2E Test | Selenium WebDriver (headless Chrome): kayıt → CV doldurma → başvuru; şirket ilan açma → başvuru kabul etme |
+| E2E Test | Selenium WebDriver (headless Chrome): kayıt → CV doldurma → başvuru; şirket onayı → ilan yayınlama → başvuru değerlendirme; ilan arama; hata anında ekran görüntüsü |
 | AI Agent Test | Ücretsiz LLM API'si (ör. Google Gemini ücretsiz katman, Groq) veya yerel model (Ollama). Ajan; gereksinimleri okuyup test senaryosu üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, sonuçları ve hata loglarını analiz edip rapor yazar. |
 | CI/CD platformu | GitHub Actions: her push'ta aşamalar sırayla çalışır, biri başarısız olursa sonrakiler çalışmaz |
-| Deploy | Docker imajı + ücretsiz bir barındırma servisi (ör. Render) veya test ortamı |
+| Deploy | Docker imajı → test ortamında uygulama + PostgreSQL ile ayağa kaldırma, `/actuator/health` ve duman testi → geçerse GitHub Container Registry'ye yayın. İsteğe bağlı: kendi makinemize (self-hosted runner) otomatik deploy |
 | Raporlama | JUnit/Surefire raporları, Selenium ekran görüntüleri, AI Agent raporu: pipeline çıktısı olarak saklanır |
 
 ### 5.1 Web versiyonunun kapsamı (öneri)
@@ -173,11 +174,11 @@ Bu derste odak test ve CI/CD olduğu için web versiyonu, mobil projenin **çeki
 - Başvuru yapma, başvuru durumunu değiştirme (kontenjan kontrolü dahil)
 - Admin: kullanıcı ve rol yönetimi
 
-### 5.2 Açık kararlar
-- [ ] Web uygulamasının arayüz teknolojisi (sunucu tarafı şablon mu, ayrı bir frontend mi)
-- [ ] Web ve mobil aynı veritabanını mı kullanacak, yoksa web ayrı bir PostgreSQL veritabanıyla mı çalışacak
+### 5.2 Kararlar
+- [x] Arayüz teknolojisi: sunucu tarafı şablon (Thymeleaf); ayrı bir frontend yok.
+- [x] Veritabanı: web, mobilden ayrı kendi PostgreSQL veritabanıyla çalışır; veriler yalnızca bizim tarafımızda durur.
 - [ ] AI Agent için kullanılacak LLM (ücretsiz API mi, yerel model mi)
-- [ ] Deploy hedefi (hangi barındırma servisi)
+- [x] Deploy hedefi: Docker; harici barındırma servisi yerine test ortamı + kendi makinemiz (veritabanı dışarı çıkmaz).
 
 ---
 
@@ -191,13 +192,16 @@ Bu derste odak test ve CI/CD olduğu için web versiyonu, mobil projenin **çeki
 > ve LLM tabanlı bir AI test ajanından oluşan, herhangi bir aşama başarısız olursa deploy'u durduran
 > otomatik bir CI/CD pipeline'ı içerir.
 >
-> **GitHub:** _(repo açıldıktan sonra eklenecek)_
+> **GitHub:** https://github.com/emir-canswe/internmeet-web
 
 ---
 
-## 7. Sonraki Adımlar
-1. GitHub'da `internmeet-web` reposunu açıp bu klasöre bağlamak, linki Excel'e girmek.
-2. Açık kararları (§5.2) netleştirmek.
-3. Web versiyonunun gereksinim ve mimari dokümanlarını yazmak.
-4. Pipeline iskeletini kurmak (boş aşamalarla GitHub Actions workflow'u).
-5. Uygulamayı ve testleri aşama aşama geliştirmek.
+## 7. Durum
+
+| Aşama | Durum |
+|---|---|
+| Code Commit → Unit Test → Integration Test → E2E Test | ✅ GitHub Actions'ta her push'ta çalışıyor |
+| AI Agent Test | ⏳ LLM seçimi bekleniyor (pipeline'da yer tutucu) |
+| Deploy | ✅ `main` dalına push'ta, sağlık kontrolü geçerse |
+
+Lokal çalıştırma ve testler için: [docs/ROADMAP.md](docs/ROADMAP.md#lokal-çalıştırma).
