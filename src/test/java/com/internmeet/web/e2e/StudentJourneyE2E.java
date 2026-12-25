@@ -106,6 +106,43 @@ class StudentJourneyE2E extends E2ETestBase {
     }
 
     @Test
+    @DisplayName("Misafir ilanları kelime, şehir ve başvuru durumuna göre arar")
+    void ilanAramaVeFiltreleme() {
+        approvedCompanyWithPublishedListing("ik@acme.com", "Acme Yazılım", LISTING, 2);
+        login("ik@acme.com");
+        createDraftListing("Frontend Stajyeri", 1, inDays(10), "Ankara");
+        publishListing("Frontend Stajyeri");
+        logout();
+
+        open("/");
+        assertThat(listedTitles()).containsExactly("Frontend Stajyeri", LISTING);
+
+        type(By.id("search-q"), "backend");
+        submit(By.id("search-button"));
+        assertThat(listedTitles()).containsExactly(LISTING);
+        assertThat(find(By.id("result-count")).getText()).startsWith("1 ilan");
+        assertThat(find(By.id("search-q")).getAttribute("value")).as("arama kutusu değeri korunur").isEqualTo("backend");
+
+        submit(By.id("search-clear"));
+        find(By.id("search-q")).clear();
+        select(By.id("search-city"), "Ankara");
+        submit(By.id("search-button"));
+        assertThat(listedTitles()).containsExactly("Frontend Stajyeri");
+
+        type(By.id("search-q"), "kotlin");
+        submit(By.id("search-button"));
+        find(By.id("no-results"));
+
+        // Kural 6 ile uyumlu filtre: son tarihi geçen ilan "yalnızca başvurusu açık" seçilince gizlenir
+        jdbc.update("UPDATE listings SET deadline = CURRENT_DATE - 1 WHERE title = ?", "Frontend Stajyeri");
+        open("/");
+        assertThat(listedTitles()).containsExactly("Frontend Stajyeri", LISTING);
+        find(By.id("search-open")).click();
+        submit(By.id("search-button"));
+        assertThat(listedTitles()).containsExactly(LISTING);
+    }
+
+    @Test
     @DisplayName("Hatalı şifreyle giriş yapılamaz, öğrenci şirket paneline giremez")
     void girisVeYetkiKontrolu() {
         registerViaForm("Ayşe Yılmaz", STUDENT, Role.STUDENT);

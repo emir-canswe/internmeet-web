@@ -215,14 +215,23 @@ public abstract class E2ETestBase {
     }
 
     protected void createDraftListing(String title, int quota, LocalDate deadline) {
+        createDraftListing(title, quota, deadline, "İzmir");
+    }
+
+    protected void createDraftListing(String title, int quota, LocalDate deadline, String city) {
         open("/company");
         submit(By.id("new-listing-link"));
         type(By.id("title"), title);
         type(By.id("description"), title + " pozisyonu için staj ilanı.");
-        type(By.id("city"), "İzmir");
+        type(By.id("city"), city);
         type(By.id("quota"), String.valueOf(quota));
         setDate(By.id("deadline"), deadline);
         submit(By.id("save-listing-button"));
+    }
+
+    /** Ana sayfada listelenen ilan başlıkları. */
+    protected List<String> listedTitles() {
+        return findAll(By.cssSelector("#listing-list .listing-card h3")).stream().map(WebElement::getText).toList();
     }
 
     /** Şirket panelindeki ilan satırı. */

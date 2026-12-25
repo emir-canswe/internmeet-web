@@ -1,8 +1,11 @@
 package com.internmeet.web.listing;
 
+import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +66,29 @@ public class ListingService {
     @Transactional(readOnly = true)
     public List<InternshipListing> listPublished() {
         return listings.findByStatus(ListingStatus.PUBLISHED);
+    }
+
+    /** Yayındaki ilanlarda arama ve filtreleme; sonuçlar son başvuru tarihi yakın olandan uzağa sıralanır. */
+    @Transactional(readOnly = true)
+    public List<InternshipListing> search(ListingFilter filter) {
+        LocalDate today = LocalDate.now(clock);
+        return listings.findByStatus(ListingStatus.PUBLISHED).stream()
+                .filter(l -> filter.matches(l, today))
+                .sorted(Comparator.comparing(InternshipListing::getDeadline).thenComparing(InternshipListing::getId))
+                .toList();
+    }
+
+    /** Filtre seçenekleri için yayındaki ilanların şehirleri (Türkçe alfabe sırasıyla). */
+    @Transactional(readOnly = true)
+    public List<String> publishedCities() {
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("tr"));
+        return listings.findByStatus(ListingStatus.PUBLISHED).stream()
+                .map(InternshipListing::getCity)
+                .filter(c -> c != null && !c.isBlank())
+                .map(String::strip)
+                .distinct()
+                .sorted(collator)
+                .toList();
     }
 
     /** Herkese açık ilan detayı: taslak ve kapalı ilanlar dışarıya görünmez. */

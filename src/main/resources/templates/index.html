@@ -8,7 +8,32 @@
     <h1>Staj İlanları</h1>
     <p class="lead">Onaylı şirketlerin yayındaki staj ilanları.</p>
 
-    <div th:if="${#lists.isEmpty(listings)}" id="no-listings" class="empty">Şu an yayında ilan yok.</div>
+    <form th:action="@{/}" method="get" class="card search-form" id="search-form">
+        <label class="search-q">Ara
+            <input id="search-q" name="q" type="search" th:value="${filter.query()}" placeholder="Başlık veya açıklama">
+        </label>
+        <label>Şehir
+            <select id="search-city" name="city">
+                <option value="">Tüm şehirler</option>
+                <option th:each="c : ${cities}" th:value="${c}" th:text="${c}"
+                        th:selected="${filter.city() != null and #strings.equalsIgnoreCase(filter.city(), c)}">Şehir</option>
+            </select>
+        </label>
+        <label class="checkbox">
+            <input id="search-open" name="openOnly" type="checkbox" value="true" th:checked="${filter.openOnly()}">
+            Yalnızca başvurusu açık ilanlar
+        </label>
+        <div class="search-actions">
+            <button id="search-button" type="submit" class="btn">Ara</button>
+            <a th:unless="${filter.isEmpty()}" id="search-clear" class="btn btn-ghost" th:href="@{/}">Temizle</a>
+        </div>
+    </form>
+
+    <p th:unless="${filter.isEmpty()}" class="muted" id="result-count">
+        <span th:text="${#lists.size(listings)}">0</span> ilan bulundu.</p>
+    <div th:if="${#lists.isEmpty(listings) and filter.isEmpty()}" id="no-listings" class="empty">Şu an yayında ilan yok.</div>
+    <div th:if="${#lists.isEmpty(listings) and !filter.isEmpty()}" id="no-results" class="empty">
+        Aramanıza uygun ilan bulunamadı.</div>
 
     <div id="listing-list">
         <article th:each="l : ${listings}" class="card listing-card" th:attr="data-listing-id=${l.id}">

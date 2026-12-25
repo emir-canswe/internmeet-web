@@ -105,3 +105,9 @@ th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 tr:last-child td { border-bottom: 0; }
 
 .empty { color: var(--muted); padding: 24px; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
+
+.search-form { display: grid; grid-template-columns: 2fr 1fr auto auto; gap: 14px; align-items: end; margin-bottom: 18px; }
+.search-actions { display: flex; gap: 8px; }
+label.checkbox { display: flex; align-items: center; gap: 8px; font-weight: 400; padding-bottom: 10px; }
+label.checkbox input { width: auto; }
+@media (max-width: 760px) { .search-form { grid-template-columns: 1fr; } }

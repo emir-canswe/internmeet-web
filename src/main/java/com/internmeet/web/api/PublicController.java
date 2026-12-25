@@ -11,12 +11,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.internmeet.web.api.ApiModels.ListingResponse;
 import com.internmeet.web.api.ApiModels.RegisterRequest;
 import com.internmeet.web.api.ApiModels.UserResponse;
+import com.internmeet.web.listing.ListingFilter;
 import com.internmeet.web.listing.ListingService;
 import com.internmeet.web.security.AppUserDetails;
 import com.internmeet.web.user.UserService;
@@ -45,9 +47,11 @@ public class PublicController {
         return UserResponse.from(userService.getById(me.id()));
     }
 
+    /** Yayındaki ilanlar. İsteğe bağlı filtreler: ?q=kelime&city=İzmir&openOnly=true */
     @GetMapping("/listings")
-    public List<ListingResponse> listings() {
-        return listingService.listPublished().stream().map(ListingResponse::from).toList();
+    public List<ListingResponse> listings(@RequestParam(required = false) String q,
+            @RequestParam(required = false) String city, @RequestParam(defaultValue = "false") boolean openOnly) {
+        return listingService.search(new ListingFilter(q, city, openOnly)).stream().map(ListingResponse::from).toList();
     }
 
     @GetMapping("/listings/{id}")

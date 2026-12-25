@@ -17,6 +17,7 @@ import com.internmeet.web.common.DomainException;
 import com.internmeet.web.company.Company;
 import com.internmeet.web.company.CompanyService;
 import com.internmeet.web.listing.InternshipListing;
+import com.internmeet.web.listing.ListingFilter;
 import com.internmeet.web.listing.ListingService;
 import com.internmeet.web.security.AppUserDetails;
 import com.internmeet.web.user.Role;
@@ -38,8 +39,12 @@ public class PublicPagesController {
 
     /** Ana sayfa: herkesin (misafirler dahil) gördüğü yayındaki ilanlar. */
     @GetMapping("/")
-    public String home(Model model) {
-        var listings = listingService.listPublished();
+    public String home(@RequestParam(required = false) String q, @RequestParam(required = false) String city,
+            @RequestParam(defaultValue = "false") boolean openOnly, Model model) {
+        ListingFilter filter = new ListingFilter(q, city, openOnly);
+        var listings = listingService.search(filter);
+        model.addAttribute("filter", filter);
+        model.addAttribute("cities", listingService.publishedCities());
         Map<Long, Company> companies = listings.stream().map(InternshipListing::getCompanyId).distinct()
                 .map(companyService::getById).collect(Collectors.toMap(Company::getId, Function.identity()));
         model.addAttribute("listings", listings);

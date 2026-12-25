@@ -52,6 +52,7 @@ Servis testlerinde bağımlılıklar Mockito ile taklit edilir, zaman `Clock.fix
 | `CvTest` | 5: her zorunlu alanın tek tek eksik olduğu durumlar |
 | `InternshipListingTest` | 2: onaysız/reddedilmiş şirket yayınlayamaz; 6: son tarih sınırı (gün dahil) |
 | `ListingServiceTest` | 2, 6: ilan oluşturma doğrulamaları ve yayınlama |
+| `ListingFilterTest`, `ListingSearchTest` | İlan arama: kelime, şehir (Türkçe I/İ farkı gözetilmez), son tarihi geçenleri gizleme, sıralama |
 | `ApplicationStatusTest` | 7: tüm izinli ve yasak durum geçişleri |
 | `ApplicationTest` | 7: geri çekme, adım atlama |
 | `ApplicationServiceTest` | 3, 4, 5, 6, 7, 8: başvuru, kabul, geri çekme, görüntüleme |
@@ -78,7 +79,7 @@ kayıtla açılamaz; uygulama açılışta `BOOTSTRAP_*` ortam değişkenlerinde
 | Yol | Erişim | Açıklama |
 |---|---|---|
 | `POST /api/auth/register` | herkes | Öğrenci/şirket kaydı |
-| `GET /api/listings`, `GET /api/listings/{id}` | herkes | Yayındaki ilanlar |
+| `GET /api/listings`, `GET /api/listings/{id}` | herkes | Yayındaki ilanlar; filtreler: `?q=kelime&city=İzmir&openOnly=true` |
 | `GET /api/me` | giriş yapmış | Oturum bilgisi |
 | `GET/PUT /api/student/cv` | öğrenci | CV (yanıtta `complete`, `missingFields`) |
 | `POST/GET /api/student/applications`, `POST /api/student/applications/{id}/withdraw` | öğrenci | Başvuru, başvurularım, geri çekme |
@@ -103,6 +104,7 @@ hem doğrudan veritabanından doğrulanır.
 | `AuthAndSecurityIT` | Kural 1; kayıt doğrulamaları, şifrenin hash'li saklanması, 401/403, rollerin birbirinin uçlarına erişememesi |
 | `CompanyAndListingIT` | Kural 2; onay/red akışı, taslak ve kapalı ilanların görünmemesi, ilan sahipliği, DB kontenjan kısıtı |
 | `ApplicationFlowIT` | Kural 3-8; CV'nin kalıcılığı, başvuru, tam durum akışı, kontenjan, son tarih, başka şirket/öğrenci erişimi |
+| `ListingSearchIT` | API ve ana sayfada arama/filtreleme; taslak ilanların aramada çıkmaması |
 | `ConcurrencyIT` | Aynı anda gelen kabullerde kontenjanın aşılmaması (Kural 3), aynı anda gelen başvurulardan tek kayıt (Kural 4) |
 
 `ConcurrencyIT`'nin gerçekten hata yakaladığı denendi: ilan satır kilidi kaldırıldığında kontenjanı 2 olan ilanda
@@ -115,7 +117,7 @@ CSRF yok), web için form girişi + oturum + CSRF koruması. Girişten sonra her
 
 | Sayfa | Erişim | İşlev |
 |---|---|---|
-| `/`, `/listings/{id}` | herkes | Yayındaki ilanlar ve ilan detayı (öğrenciye "Başvur" butonu) |
+| `/`, `/listings/{id}` | herkes | Yayındaki ilanlar (kelime, şehir ve "yalnızca başvurusu açık" filtresiyle arama) ve ilan detayı (öğrenciye "Başvur" butonu) |
 | `/register`, `/login` | herkes | Kayıt (yalnızca öğrenci/şirket) ve giriş |
 | `/student/cv`, `/student/applications` | öğrenci | CV (eksik alanlar gösterilir), başvurular ve geri çekme |
 | `/company`, `/company/listings/new`, `/company/listings/{id}/applications` | şirket | Profil, onay durumu, ilanlar, başvuranların CV'leri ve durum butonları |
@@ -135,7 +137,7 @@ kariyer merkezi hesabı dışında tüm veriler arayüzden oluşturulur. Her tes
 
 | Test sınıfı | Senaryolar |
 |---|---|
-| `StudentJourneyE2E` | Misafirin ilanları görmesi ve girişe yönlendirilmesi; kayıt → giriş → CV'siz başvuru reddi (Kural 5) → eksik CV → tam CV → başvuru → tekrar başvuru reddi (Kural 4); geri çekme (Kural 7); son tarihi geçmiş ilan (Kural 6); hatalı şifre ve rol yetkisi |
+| `StudentJourneyE2E` | Misafirin ilanları görmesi ve girişe yönlendirilmesi; ilan arama ve filtreleme; kayıt → giriş → CV'siz başvuru reddi (Kural 5) → eksik CV → tam CV → başvuru → tekrar başvuru reddi (Kural 4); geri çekme (Kural 7); son tarihi geçmiş ilan (Kural 6); hatalı şifre ve rol yetkisi |
 | `CompanyJourneyE2E` | Onaysız şirketin yayınlayamaması → kariyer merkezi onayı → yayın ve ana sayfada görünme (Kural 2); gerekçeli red; başvuruların adım adım değerlendirilmesi, yalnızca izinli durum butonları, kontenjan dolunca kabul reddi ve öğrencinin sonucu görmesi (Kural 3, 7); başka şirketin başvurularına erişememe (Kural 8); ilan kapatma |
 
 - Ortak adımlar (giriş, kayıt, CV doldurma, ilan açma vb.) `E2ETestBase` içindedir; testler sayfadaki sabit `id`/`class`
