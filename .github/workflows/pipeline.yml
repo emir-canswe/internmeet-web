@@ -123,11 +123,89 @@ jobs:
     steps:
       - run: echo "::notice::AI Agent testi henuz eklenmedi. Bkz. docs/ROADMAP.md"
 
-  # 6) Deploy: yalnizca main dalina push'ta (sonraki asamada eklenecek)
+  # 6) Deploy: yalnizca main dalina push'ta ve onceki tum asamalar gectiyse.
+  # Docker imaji kurulur, uygulama + PostgreSQL ile test ortaminda ayaga kaldirilir, /actuator/health ve duman testi
+  # gecerse imaj GitHub Container Registry'ye gonderilir. Saglik kontrolu gecmezse imaj yayinlanmaz.
+  # Veritabani hicbir harici servise konmaz: test ortaminda gecici bir PostgreSQL acilir ve is bitince silinir.
   deploy:
     name: 6. Deploy
     needs: ai-agent-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
-      - run: echo "::notice::Deploy henuz eklenmedi. Bkz. docs/ROADMAP.md"
+      - uses: actions/checkout@v4
+      - name: Imaj adini belirle
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Docker imajini olustur
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          build-args: APP_VERSION=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Test ortamina deploy, saglik kontrolu ve duman testi
+        env:
+          APP_IMAGE: ${{ env.IMAGE }}:${{ github.sha }}
+          APP_VERSION: ${{ github.sha }}
+        run: scripts/deploy.sh
+      - name: Test ortamini kapat
+        if: always()
+        run: docker compose -f deploy/compose.yaml down -v
+      - name: GitHub Container Registry'ye giris
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Imaji yayinla
+        run: docker push --all-tags "$IMAGE"
+      - name: Deploy ozetini yaz
+        run: |
+          {
+            echo "## ✅ Deploy"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| İmaj | \`$IMAGE:$GITHUB_SHA\` |"
+            echo "| Sağlık kontrolü | \`/actuator/health\` → UP (veritabanı dahil) |"
+            echo "| Duman testi | \`/\`, \`/login\`, \`/api/listings\`, yetki yönlendirmeleri |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 6b) Istege bagli: imaji kendi makinemize (self-hosted runner) otomatik deploy eder; veritabani orada kalici durur.
+  # Acmak icin: repoya self-hosted runner ekleyin, SELF_HOSTED_DEPLOY=true degiskenini ve
+  # DEPLOY_DB_PASSWORD (+ istege bagli BOOTSTRAP_*_PASSWORD) secret'larini tanimlayin. Bkz. docs/ROADMAP.md
+  deploy-self-hosted:
+    name: 6b. Deploy (kendi makinemiz)
+    needs: deploy
+    if: vars.SELF_HOSTED_DEPLOY == 'true'
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: GitHub Container Registry'ye giris
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy ve saglik kontrolu
+        shell: bash
+        env:
+          APP_IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          APP_VERSION: ${{ github.sha }}
+          DB_PASSWORD: ${{ secrets.DEPLOY_DB_PASSWORD }}
+          BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+          BOOTSTRAP_CAREER_CENTER_PASSWORD: ${{ secrets.BOOTSTRAP_CAREER_CENTER_PASSWORD }}
+        run: scripts/deploy.sh

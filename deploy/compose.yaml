@@ -1,0 +1,47 @@
+# InternMeet Web calisma ortami: uygulama + PostgreSQL, ikisi de bizim makinemizde.
+# Veritabani disariya acilmaz (port yayinlanmaz), veriler "internmeet-data" volume'unde kalir.
+# Sifreler deploy/.env dosyasindan okunur (git'e girmez; ornek: deploy/.env.example).
+#
+# Calistirma: scripts/deploy.sh   (imaji kurar/ceker, baslatir ve saglik kontrolu yapar)
+
+name: internmeet
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: internmeet
+      POSTGRES_USER: internmeet
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?deploy/.env icinde DB_PASSWORD tanimlanmali}
+    volumes:
+      - internmeet-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U internmeet -d internmeet"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    image: ${APP_IMAGE:-internmeet-web:local}
+    build:
+      context: ..
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/internmeet
+      SPRING_DATASOURCE_USERNAME: internmeet
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@internmeet.local}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_CAREER_CENTER_EMAIL: ${BOOTSTRAP_CAREER_CENTER_EMAIL:-kariyer@internmeet.local}
+      BOOTSTRAP_CAREER_CENTER_PASSWORD: ${BOOTSTRAP_CAREER_CENTER_PASSWORD:-}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  internmeet-data:

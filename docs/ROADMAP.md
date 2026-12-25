@@ -17,7 +17,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ✅ |
 | **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ✅ |
 | **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ⏳ |
-| **8. Deploy** | Docker imajı, barındırma servisine otomatik deploy, deploy sonrası sağlık kontrolü (`/actuator/health`) | `deploy` | ⏳ |
+| **8. Deploy** | Docker imajı, otomatik deploy (veritabanı bizim tarafımızda), deploy sonrası sağlık kontrolü (`/actuator/health`) ve duman testi | `deploy` | ✅ |
 
 ## İş kurallarının koddaki yeri
 
@@ -144,11 +144,41 @@ kariyer merkezi hesabı dışında tüm veriler arayüzden oluşturulur. Her tes
   (`ScreenshotOnFailure`); CI'da `e2e-test-reports` artifact'ında bulunur.
 - Lokalde tarayıcıyı görerek izlemek için: `./mvnw verify -DskipUnitTests=true -DskipIntegrationTests=true -De2e.headless=false`
 
+## Deploy (Aşama 8)
+
+Veritabanı hiçbir harici servise konmaz; uygulama ve PostgreSQL her zaman bizim kontrolümüzdeki bir Docker ortamında çalışır.
+
+- `Dockerfile`: iki aşamalı imaj (Maven ile paketleme → yalnızca JRE içeren imaj), root olmayan kullanıcı, Docker
+  `HEALTHCHECK`. İmajda veri, şifre veya ortam ayarı yoktur.
+- `deploy/compose.yaml`: uygulama + PostgreSQL. Veritabanı portu dışarı açılmaz, veriler `internmeet-data` volume'ünde
+  kalır. Şifreler `deploy/.env` dosyasından okunur (git'e girmez, örneği `deploy/.env.example`).
+- `scripts/deploy.sh`: ortamı başlatır, `/actuator/health` UP olana kadar bekler (veritabanı bağlantısı dahil), duman
+  testi yapar (`/`, `/login`, `/api/listings`, giriş yönlendirmesi, API'de 401) ve `/actuator/info`'daki sürümün deploy
+  edilen commit olduğunu doğrular. Herhangi biri başarısız olursa uygulama loglarını yazar ve hata koduyla çıkar.
+
+Pipeline'daki `deploy` job'u (yalnızca `main`'e push'ta, önceki tüm aşamalar geçtiyse):
+1. Docker imajını kurar (`APP_VERSION` = commit kimliği).
+2. İmajı GitHub Actions makinesinde geçici bir PostgreSQL ile ayağa kaldırır ve `scripts/deploy.sh` ile sağlık kontrolü
+   ve duman testi yapar; ortam iş bitince silinir.
+3. Yalnızca kontroller geçerse imajı `ghcr.io/emir-canswe/internmeet-web:<commit>` ve `:latest` olarak yayınlar.
+
+**Kendi makinemize otomatik deploy (isteğe bağlı, `deploy-self-hosted` job'u):** Repoya bir self-hosted runner
+(GitHub → Settings → Actions → Runners) eklenip `SELF_HOSTED_DEPLOY=true` değişkeni ve `DEPLOY_DB_PASSWORD`
+(isteğe bağlı `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_CAREER_CENTER_PASSWORD`) secret'ları tanımlanırsa, her başarılı
+pipeline yeni imajı o makinede çalıştırır ve sağlık kontrolü yapar. Veriler o makinedeki volume'de kalıcı durur.
+
+Elle deploy (Docker Desktop açık olmalı; Windows'ta Git Bash ile):
+```bash
+cp deploy/.env.example deploy/.env      # şifreleri değiştirin
+scripts/deploy.sh                        # kaynak koddan kurar, başlatır, sağlık kontrolü yapar → http://localhost:8080
+docker compose -f deploy/compose.yaml --env-file deploy/.env down   # durdurur (veriler kalır; -v ile silinir)
+```
+
 ## Kurallar
 - Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon, `*E2E.java` → uçtan uca (`./mvnw verify`).
 - CI'da her aşama yalnızca kendi testlerini çalıştırır (`-DskipUnitTests`, `-DskipIntegrationTests`, `-DskipE2ETests`).
 - Herhangi bir job başarısız olursa sonraki job'lar çalışmaz, deploy yapılmaz.
-- Deploy yalnızca `main` dalına push'ta çalışır.
+- Deploy yalnızca `main` dalına push'ta çalışır; sağlık kontrolü geçmeyen imaj yayınlanmaz.
 - Test raporları her çalıştırmada GitHub Actions artifact'ı olarak saklanır.
 
 ## Lokal çalıştırma
