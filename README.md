@@ -1,5 +1,7 @@
 # InternMeet Web – CI/CD ve Yapay Zekâ Destekli Test Otomasyonu
 
+[![CI/CD Pipeline](https://github.com/emir-canswe/internmeet-web/actions/workflows/pipeline.yml/badge.svg?branch=main)](https://github.com/emir-canswe/internmeet-web/actions/workflows/pipeline.yml)
+
 > Bu doküman InternMeet Web projesinin başlangıç dokümanıdır. Projenin amacını, bağlı olduğu mobil
 > projeyi (InternMeet Mobile) ve dersin hocası tarafından istenen gereksinimleri bir arada tutar.
 > Sonraki tüm tasarım ve geliştirme adımları bu dokümanı temel alır.

@@ -34,7 +34,7 @@ jobs:
       - name: Derle
         run: ./mvnw -B -ntp compile
 
-  # 2) Unit Test: JUnit birim testleri (*Test.java)
+  # 2) Unit Test: JUnit birim testleri (*Test.java) + kapsama kalite kapisi (JaCoCo check)
   unit-test:
     name: 2. Unit Test
     needs: build
@@ -77,13 +77,15 @@ jobs:
         run: ./mvnw -B -ntp verify -DskipUnitTests=true -DskipE2ETests=true
       - name: Test ozetini yaz
         if: always()
-        run: python3 scripts/ci/test_summary.py "Integration Test sonuçları" target/failsafe-reports
+        run: python3 scripts/ci/test_summary.py "Integration Test sonuçları" target/failsafe-reports target/site/jacoco-it/jacoco.csv
       - name: Entegrasyon test raporunu sakla
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: integration-test-reports
-          path: target/failsafe-reports/
+          path: |
+            target/failsafe-reports/
+            target/site/jacoco-it/
           if-no-files-found: ignore
 
   # 4) E2E Test: Selenium WebDriver ile gercek (headless) Chrome'da ogrenci ve sirket senaryolari (*E2E.java)
@@ -104,7 +106,7 @@ jobs:
         run: ./mvnw -B -ntp verify -DskipUnitTests=true -DskipIntegrationTests=true
       - name: Test ozetini yaz
         if: always()
-        run: python3 scripts/ci/test_summary.py "E2E Test sonuçları" target/e2e-reports
+        run: python3 scripts/ci/test_summary.py "E2E Test sonuçları" target/e2e-reports target/site/jacoco-it/jacoco.csv
       - name: E2E raporlarini ve hata ekran goruntulerini sakla
         if: always()
         uses: actions/upload-artifact@v4
@@ -113,6 +115,7 @@ jobs:
           path: |
             target/e2e-reports/
             target/e2e-screenshots/
+            target/site/jacoco-it/
           if-no-files-found: ignore
 
   # 5) AI Agent Test: LLM tabanli test ajani (sonraki asamada eklenecek)

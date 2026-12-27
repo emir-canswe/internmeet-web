@@ -48,6 +48,8 @@ Servis testlerinde bağımlılıklar Mockito ile taklit edilir, zaman `Clock.fix
 | Test sınıfı | Kapsadığı kurallar |
 |---|---|
 | `UserServiceTest` | 1: kayıtta izinli roller, rol değiştirme yetkisi; e-posta/şifre doğrulama |
+| `BootstrapAccountsTest` | 1: admin ve kariyer merkezi hesaplarının açılışta oluşturulması, tekrar oluşturulmaması |
+| `CvServiceTest` | 5: CV'nin oluşturulması/güncellenmesi, yalnızca öğrencinin kaydedebilmesi |
 | `CompanyServiceTest` | 2: şirketi yalnızca kariyer merkezi onaylar/reddeder |
 | `CvTest` | 5: her zorunlu alanın tek tek eksik olduğu durumlar |
 | `InternshipListingTest` | 2: onaysız/reddedilmiş şirket yayınlayamaz; 6: son tarih sınırı (gün dahil) |
@@ -56,6 +58,11 @@ Servis testlerinde bağımlılıklar Mockito ile taklit edilir, zaman `Clock.fix
 | `ApplicationStatusTest` | 7: tüm izinli ve yasak durum geçişleri |
 | `ApplicationTest` | 7: geri çekme, adım atlama |
 | `ApplicationServiceTest` | 3, 4, 5, 6, 7, 8: başvuru, kabul, geri çekme, görüntüleme |
+
+**Kalite kapısı:** İş kurallarının bulunduğu paketlerde (`application`, `company`, `cv`, `listing`, `user`, `common`)
+birim test kapsamı satırda %85, dalda %75'in altına düşerse `unit-test` job'u başarısız olur ve pipeline durur
+(`jacoco:check`). Controller, güvenlik ve arayüz kodu entegrasyon ve E2E testleriyle sınanır; onların kapsamı
+`target/site/jacoco-it/` raporunda görünür. Şu anki değerler: satır %90,2, dal %88,7.
 
 Pipeline'da `unit-test` job'u şunları üretir:
 - GitHub Actions özet sayfasında test sınıfı bazında sonuç tablosu ve satır kapsamı (`scripts/ci/test_summary.py`)
@@ -182,6 +189,8 @@ docker compose -f deploy/compose.yaml --env-file deploy/.env down   # durdurur (
 - Herhangi bir job başarısız olursa sonraki job'lar çalışmaz, deploy yapılmaz.
 - Deploy yalnızca `main` dalına push'ta çalışır; sağlık kontrolü geçmeyen imaj yayınlanmaz.
 - Test raporları her çalıştırmada GitHub Actions artifact'ı olarak saklanır.
+- Dependabot her hafta Maven ve GitHub Actions bağımlılıkları için güncelleme PR'ı açar (`.github/dependabot.yml`);
+  bu PR'lar da tüm pipeline'dan geçer.
 
 ## Lokal çalıştırma
 ```bash

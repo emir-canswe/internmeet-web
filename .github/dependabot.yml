@@ -1,0 +1,16 @@
+# Bagimliliklarin guncel kalmasi: Dependabot her hafta Maven ve GitHub Actions surumlerini kontrol eder,
+# guncelleme varsa pull request acar. Her PR tum pipeline'dan (testler dahil) gecmeden birlestirilmemelidir.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      spring-boot:
+        patterns: ["org.springframework.boot*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
