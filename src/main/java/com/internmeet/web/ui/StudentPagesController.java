@@ -2,6 +2,7 @@ package com.internmeet.web.ui;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -17,6 +18,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.internmeet.web.application.ApplicationService;
 import com.internmeet.web.common.DomainException;
+import com.internmeet.web.company.Company;
+import com.internmeet.web.company.CompanyService;
 import com.internmeet.web.cv.CvData;
 import com.internmeet.web.cv.CvService;
 import com.internmeet.web.listing.InternshipListing;
@@ -30,12 +33,14 @@ public class StudentPagesController {
     private final CvService cvService;
     private final ApplicationService applicationService;
     private final ListingService listingService;
+    private final CompanyService companyService;
 
     public StudentPagesController(CvService cvService, ApplicationService applicationService,
-            ListingService listingService) {
+            ListingService listingService, CompanyService companyService) {
         this.cvService = cvService;
         this.applicationService = applicationService;
         this.listingService = listingService;
+        this.companyService = companyService;
     }
 
     @GetMapping("/cv")
@@ -62,9 +67,12 @@ public class StudentPagesController {
     public String applications(@AuthenticationPrincipal AppUserDetails me, Model model) {
         var applications = applicationService.listForStudent(me.id());
         model.addAttribute("applications", applications);
-        model.addAttribute("listings", applications.stream()
+        Map<Long, InternshipListing> listings = applications.stream()
                 .map(a -> listingService.getById(a.getListingId()))
-                .collect(Collectors.toMap(InternshipListing::getId, Function.identity(), (a, b) -> a)));
+                .collect(Collectors.toMap(InternshipListing::getId, Function.identity(), (a, b) -> a));
+        model.addAttribute("listings", listings);
+        model.addAttribute("companies", listings.values().stream().map(InternshipListing::getCompanyId).distinct()
+                .map(companyService::getById).collect(Collectors.toMap(Company::getId, Function.identity())));
         return "student/applications";
     }
 

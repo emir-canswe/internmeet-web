@@ -5,20 +5,27 @@
 <header th:replace="~{fragments :: header}"></header>
 <main class="container">
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>Kullanıcılar</h1>
-    <p class="lead">Kullanıcı rollerini yalnızca admin değiştirebilir; kimse kendi rolünü değiştiremez.</p>
+    <div class="page-head">
+        <div>
+            <h1>Kullanıcılar</h1>
+            <p class="lead">Kullanıcı rollerini yalnızca admin değiştirebilir; kimse kendi rolünü değiştiremez.</p>
+        </div>
+        <span class="tag tag-plain" th:text="${#lists.size(users)} + ' kullanıcı'">0</span>
+    </div>
+    <div class="table-wrap">
     <table id="users-table">
         <thead><tr><th>#</th><th>Ad soyad</th><th>E-posta</th><th>Rol</th><th></th></tr></thead>
         <tbody>
         <tr th:each="u : ${users}" th:attr="data-user-id=${u.id}">
             <td th:text="${u.id}">1</td>
-            <td th:text="${u.fullName}">Ad</td>
+            <td><div class="with-avatar" style="align-items:center"><span class="avatar avatar-round" style="width:32px;height:32px;font-size:.85rem"
+                     th:text="${@labels.initial(u.fullName)}">A</span><span class="cell-title" th:text="${u.fullName}">Ad</span></div></td>
             <td class="user-email" th:text="${u.email}">e-posta</td>
             <td><span class="tag user-role" th:text="${@labels.role(u.role)}">Rol</span></td>
             <td>
                 <form th:unless="${u.id == currentUser.id}" th:action="@{/admin/users/{id}/role(id=${u.id})}"
                       method="post" class="actions">
-                    <select name="role" class="role-select">
+                    <select name="role" class="role-select" style="width:auto">
                         <option th:each="r : ${roles}" th:value="${r}" th:selected="${r == u.role}"
                                 th:text="${@labels.role(r)}">Rol</option>
                     </select>
@@ -29,6 +36,8 @@
         </tr>
         </tbody>
     </table>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

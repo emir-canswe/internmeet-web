@@ -2,6 +2,7 @@ package com.internmeet.web.cv;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -40,6 +41,20 @@ public class Cv extends BaseEntity {
     }
 
     /** Kural 5: başvuru için doldurulması zorunlu alanlardan eksik olanlar. */
+    private static final Map<String, String> FIELD_LABELS = Map.of(
+            "fullName", "Ad soyad", "email", "E-posta", "phone", "Telefon", "university", "Üniversite",
+            "department", "Bölüm", "graduationYear", "Mezuniyet yılı", "skills", "Yetenekler");
+
+    /** Zorunlu alanın ekranda görünen Türkçe adı. */
+    public static String fieldLabel(String field) {
+        return FIELD_LABELS.getOrDefault(field, field);
+    }
+
+    /** Zorunlu alan sayısı (CV doluluk oranı için). */
+    public static int requiredFieldCount() {
+        return FIELD_LABELS.size();
+    }
+
     public List<String> missingRequiredFields() {
         List<String> missing = new ArrayList<>();
         if (isBlank(fullName)) {

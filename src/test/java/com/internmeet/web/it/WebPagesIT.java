@@ -2,6 +2,7 @@ package com.internmeet.web.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -182,8 +183,11 @@ class WebPagesIT extends IntegrationTestBase {
         register("rakip@test.com", Role.COMPANY);
         createCompanyProfile("rakip@test.com", "Rakip");
 
+        // Hata sayfası, oturumdaki kullanıcıyı gösteren üst menüyle birlikte gelir
         mvc.perform(get("/company/listings/" + listingId + "/applications").with(loggedIn("rakip@test.com")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(containsString("id=\"nav-user-email\"")))
+                .andExpect(content().string(containsString("Erişim yetkiniz yok")));
     }
 
     @Test
@@ -213,7 +217,8 @@ class WebPagesIT extends IntegrationTestBase {
             mvc.perform(get(path)).andExpect(status().isOk());
         }
         mvc.perform(get("/listings/" + listingId).with(loggedIn(STUDENT)))
-                .andExpect(content().string(containsString("apply-button")));
+                .andExpect(content().string(containsString("already-applied")))
+                .andExpect(content().string(not(containsString("apply-button"))));
         for (String path : new String[] {"/student/cv", "/student/applications"}) {
             mvc.perform(get(path).with(loggedIn(STUDENT))).andExpect(status().isOk());
         }
@@ -226,5 +231,26 @@ class WebPagesIT extends IntegrationTestBase {
                 .andExpect(content().string(containsString("Bekleyen")));
         mvc.perform(get("/admin/users").with(loggedIn("admin@test.com")))
                 .andExpect(content().string(containsString(STUDENT)));
+    }
+    @Test
+    void ilanDetayiKontenjanVeSonTarihDurumunuGosterir() throws Exception {
+        createPrivileged(CAREER, Role.CAREER_CENTER);
+        long listingId = approvedCompanyWithPublishedListing(COMPANY, CAREER, 1);
+        studentWithCompleteCv("kazanan@test.com");
+        studentWithCompleteCv(STUDENT);
+        long applicationId = id(apply("kazanan@test.com", listingId));
+        moveToInterview(COMPANY, applicationId);
+        changeStatus(COMPANY, applicationId, "ACCEPTED");
+
+        // Kural 3: kontenjan doldu, başvur butonu yerine uyarı gösterilir
+        mvc.perform(get("/listings/" + listingId).with(loggedIn(STUDENT)))
+                .andExpect(content().string(containsString("id=\"quota-full\"")))
+                .andExpect(content().string(not(containsString("apply-button"))));
+
+        // Kural 6: son tarih geçince uyarı gösterilir
+        jdbc.update("UPDATE listings SET deadline = CURRENT_DATE - 1 WHERE id = ?", listingId);
+        mvc.perform(get("/listings/" + listingId).with(loggedIn(STUDENT)))
+                .andExpect(content().string(containsString("id=\"deadline-passed\"")))
+                .andExpect(content().string(not(containsString("apply-button"))));
     }
 }

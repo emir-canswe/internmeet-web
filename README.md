@@ -1,5 +1,7 @@
 # InternMeet Web – CI/CD ve Yapay Zekâ Destekli Test Otomasyonu
 
+[![CI/CD Pipeline](https://github.com/emir-canswe/internmeet-web/actions/workflows/pipeline.yml/badge.svg?branch=main)](https://github.com/emir-canswe/internmeet-web/actions/workflows/pipeline.yml)
+
 > Bu doküman InternMeet Web projesinin başlangıç dokümanıdır. Projenin amacını, bağlı olduğu mobil
 > projeyi (InternMeet Mobile) ve dersin hocası tarafından istenen gereksinimleri bir arada tutar.
 > Sonraki tüm tasarım ve geliştirme adımları bu dokümanı temel alır.
@@ -177,7 +179,7 @@ Bu derste odak test ve CI/CD olduğu için web versiyonu, mobil projenin **çeki
 ### 5.2 Kararlar
 - [x] Arayüz teknolojisi: sunucu tarafı şablon (Thymeleaf); ayrı bir frontend yok.
 - [x] Veritabanı: web, mobilden ayrı kendi PostgreSQL veritabanıyla çalışır; veriler yalnızca bizim tarafımızda durur.
-- [ ] AI Agent için kullanılacak LLM (ücretsiz API mi, yerel model mi)
+- [x] AI Agent için LLM: yerel model (Ollama + `qwen2.5:3b`), CI runner'ında çalışır; kod ve veri harici bir LLM servisine gönderilmez.
 - [x] Deploy hedefi: Docker; harici barındırma servisi yerine test ortamı + kendi makinemiz (veritabanı dışarı çıkmaz).
 
 ---
@@ -201,7 +203,7 @@ Bu derste odak test ve CI/CD olduğu için web versiyonu, mobil projenin **çeki
 | Aşama | Durum |
 |---|---|
 | Code Commit → Unit Test → Integration Test → E2E Test | ✅ GitHub Actions'ta her push'ta çalışıyor |
-| AI Agent Test | ⏳ LLM seçimi bekleniyor (pipeline'da yer tutucu) |
+| AI Agent Test | ✅ Yerel LLM (Ollama) ile senaryo üretimi, çalıştırma, bozuk girdi denemesi, eksik test ve log analizi |
 | Deploy | ✅ `main` dalına push'ta, sağlık kontrolü geçerse |
 
 Lokal çalıştırma ve testler için: [docs/ROADMAP.md](docs/ROADMAP.md#lokal-çalıştırma).

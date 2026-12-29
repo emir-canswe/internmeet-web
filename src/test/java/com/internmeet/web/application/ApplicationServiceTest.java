@@ -2,6 +2,7 @@ package com.internmeet.web.application;
 
 import static com.internmeet.web.common.DomainAssertions.assertViolates;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -162,6 +163,8 @@ class ApplicationServiceTest {
             when(cvService.findByStudent(STUDENT)).thenReturn(Optional.of(TestCvs.withData(STUDENT, noPhone)));
 
             assertViolates(ErrorCode.CV_INCOMPLETE, () -> service.apply(STUDENT, LISTING));
+            assertThatThrownBy(() -> service.apply(STUDENT, LISTING))
+                    .as("hata mesajı eksik alanı Türkçe adıyla söyler").hasMessageContaining("Eksik: Telefon");
         }
 
         @Test
@@ -187,6 +190,13 @@ class ApplicationServiceTest {
 
             assertThat(service.apply(STUDENT, LISTING)).isNotNull();
         }
+    }
+
+    @Test
+    @DisplayName("Kabul edilen başvuru sayısı kalan kontenjanı göstermek için okunur")
+    void kabulSayisi() {
+        acceptedCount(2);
+        assertThat(service.acceptedCount(LISTING)).isEqualTo(2);
     }
 
     @Nested

@@ -16,7 +16,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ✅ |
 | **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ✅ |
 | **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ✅ |
-| **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ⏳ |
+| **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ✅ |
 | **8. Deploy** | Docker imajı, otomatik deploy (veritabanı bizim tarafımızda), deploy sonrası sağlık kontrolü (`/actuator/health`) ve duman testi | `deploy` | ✅ |
 
 ## İş kurallarının koddaki yeri
@@ -48,6 +48,8 @@ Servis testlerinde bağımlılıklar Mockito ile taklit edilir, zaman `Clock.fix
 | Test sınıfı | Kapsadığı kurallar |
 |---|---|
 | `UserServiceTest` | 1: kayıtta izinli roller, rol değiştirme yetkisi; e-posta/şifre doğrulama |
+| `BootstrapAccountsTest` | 1: admin ve kariyer merkezi hesaplarının açılışta oluşturulması, tekrar oluşturulmaması |
+| `CvServiceTest` | 5: CV'nin oluşturulması/güncellenmesi, yalnızca öğrencinin kaydedebilmesi |
 | `CompanyServiceTest` | 2: şirketi yalnızca kariyer merkezi onaylar/reddeder |
 | `CvTest` | 5: her zorunlu alanın tek tek eksik olduğu durumlar |
 | `InternshipListingTest` | 2: onaysız/reddedilmiş şirket yayınlayamaz; 6: son tarih sınırı (gün dahil) |
@@ -56,6 +58,11 @@ Servis testlerinde bağımlılıklar Mockito ile taklit edilir, zaman `Clock.fix
 | `ApplicationStatusTest` | 7: tüm izinli ve yasak durum geçişleri |
 | `ApplicationTest` | 7: geri çekme, adım atlama |
 | `ApplicationServiceTest` | 3, 4, 5, 6, 7, 8: başvuru, kabul, geri çekme, görüntüleme |
+
+**Kalite kapısı:** İş kurallarının bulunduğu paketlerde (`application`, `company`, `cv`, `listing`, `user`, `common`)
+birim test kapsamı satırda %85, dalda %75'in altına düşerse `unit-test` job'u başarısız olur ve pipeline durur
+(`jacoco:check`). Controller, güvenlik ve arayüz kodu entegrasyon ve E2E testleriyle sınanır; onların kapsamı
+`target/site/jacoco-it/` raporunda görünür. Şu anki değerler: satır %90,2, dal %88,7.
 
 Pipeline'da `unit-test` job'u şunları üretir:
 - GitHub Actions özet sayfasında test sınıfı bazında sonuç tablosu ve satır kapsamı (`scripts/ci/test_summary.py`)
@@ -124,6 +131,13 @@ CSRF yok), web için form girişi + oturum + CSRF koruması. Girişten sonra her
 | `/career-center` | kariyer merkezi | Onay bekleyen şirketler: onayla / gerekçeyle reddet |
 | `/admin/users` | admin | Kullanıcılar ve rol değiştirme (kendi satırında form yok) |
 
+**Arayüz (yenilendi):** harici font/kütüphane kullanılmadan, tamamen bizim sunucumuzdan gelen tek bir CSS dosyası.
+Ana sayfada özet sayılar ve kalan gün etiketleri; ilan detayında kontenjan/kabul sayısı, kalan süre ve duruma göre
+başvuru alanı (başvurulduysa durum, süre dolduysa veya kontenjan dolduysa uyarı, CV eksikse yönlendirme); öğrencinin
+başvurularında aşama göstergesi (Beklemede → İnceleniyor → Mülakat → Sonuç, Kural 7); CV sayfasında doluluk oranı ve
+eksik alanların Türkçe adları; şirket panelinde özet kartları ve ilan başına başvuru sayıları; menüde bulunulan sayfanın
+vurgulanması; hata sayfalarında da oturumu gösteren üst menü; mobil uyumlu düzen.
+
 İş kuralı hataları sayfada mesaj olarak gösterilir (`#flash-error`, `data-code` = ErrorCode). Selenium testleri için
 önemli öğelerin sabit `id`/`class` değerleri vardır (`#apply-button`, `.publish-button`, `.status-button[data-next]` vb.).
 `WebPagesIT` (21 test): form girişi ve yönlendirme, CSRF, rol bazlı sayfa erişimi, formlardaki kural mesajları, tüm sayfaların açılması.
@@ -176,12 +190,50 @@ scripts/deploy.sh                        # kaynak koddan kurar, başlatır, sağ
 docker compose -f deploy/compose.yaml --env-file deploy/.env down   # durdurur (veriler kalır; -v ile silinir)
 ```
 
+## AI Agent Test (aşama 7)
+
+Kod: `scripts/ai_agent/` (yalnızca Python standart kütüphanesi). LLM: **Ollama + `qwen2.5:3b`**, GitHub Actions
+runner'ının içinde çalışır; kod, veri ve raporlar hiçbir harici LLM servisine gönderilmez. Model `actions/cache` ile
+saklanır.
+
+`ai-agent-test` job'u uygulamayı + PostgreSQL'i geçici bir test ortamında (`deploy/compose.yaml`) başlatır ve
+`agent.py run` çalıştırır:
+
+1. **Gereksinimlerden senaryo üretimi:** README §3.2'deki 8 iş kuralı LLM'e verilir; her kural için izin verilen yol ve
+   en az bir yasak deneme içeren anahtar kelime tabanlı senaryo (`register`, `apply`, `change_status`, ...) üretilir.
+   Eksik ön koşullar (kayıt, rol) ajan tarafından tamamlanır (`repair`).
+2. **Senaryoların uygulamada çalıştırılması:** adımlar REST API'ye gönderilir. Sonuçları LLM değil, kuralları bilen
+   deterministik bir **oracle** denetler (ör. kontenjan aşıldı mı, onaysız şirket yayın yapabildi mi, geçersiz durum
+   geçişi kabul edildi mi). Senaryo sonunda değişmezler (kabul sayısı ≤ kontenjan vb.) kontrol edilir.
+3. **Uyumsuzlukların değerlendirilmesi:** LLM'in beklentisi tutmayan adımlar LLM'e yorumlatılır (uygulama hatası mı,
+   test beklentisi mi yanlış) — bilgi amaçlıdır.
+4. **Bozuk/beklenmedik girdi (fuzz):** LLM yanlış tip, eksik alan, çok uzun metin, enjeksiyon denemesi gibi istekler
+   üretir; uygulamanın bunları 5xx vermeden reddetmesi beklenir.
+5. **Eksik test analizi:** projedeki tüm test adları LLM'e verilir; kapsanmayan kenar durumlar önerilir.
+6. **Log analizi:** sorun bulunursa uygulama logları LLM'e inceletilip olası neden yazılır.
+
+Rapor pipeline özetine yazılır ve `ai-agent-report` artifact'ı olarak saklanır (`report.md`, `report.json`,
+`scenarios.json`). **Karar kuralı:** oracle'ın bulduğu kural ihlali, değişmez ihlali veya sunucu hatası job'u
+başarısız yapar ve deploy çalışmaz.
+
+`ai-failure-analysis` job'u: birim/entegrasyon/E2E aşamalarından biri başarısız olursa, test raporlarını ve son
+commit'in diff'ini LLM'e inceletir; olası neden, şüpheli değişiklik ve ilgili iş kuralını pipeline özetine yazar
+(`demo/pipeline-hata` dalında görülebilir).
+
+Lokal çalıştırma (Ollama kurulu olmalı; makineyi yorabilir):
+```bash
+ollama pull qwen2.5:3b
+python scripts/ai_agent/agent.py run --base-url http://localhost:8080
+```
+
 ## Kurallar
 - Testler isimlendirmeye göre ayrılır: `*Test.java` → birim (`./mvnw test`), `*IT.java` → entegrasyon, `*E2E.java` → uçtan uca (`./mvnw verify`).
 - CI'da her aşama yalnızca kendi testlerini çalıştırır (`-DskipUnitTests`, `-DskipIntegrationTests`, `-DskipE2ETests`).
 - Herhangi bir job başarısız olursa sonraki job'lar çalışmaz, deploy yapılmaz.
 - Deploy yalnızca `main` dalına push'ta çalışır; sağlık kontrolü geçmeyen imaj yayınlanmaz.
 - Test raporları her çalıştırmada GitHub Actions artifact'ı olarak saklanır.
+- Dependabot her hafta Maven ve GitHub Actions bağımlılıkları için güncelleme PR'ı açar (`.github/dependabot.yml`);
+  bu PR'lar da tüm pipeline'dan geçer.
 
 ## Lokal çalıştırma
 ```bash

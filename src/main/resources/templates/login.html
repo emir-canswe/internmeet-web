@@ -4,15 +4,31 @@
 <body>
 <header th:replace="~{fragments :: header}"></header>
 <main class="container">
-    <div th:replace="~{fragments :: flash}"></div>
-    <h1>Giriş yap</h1>
-    <div th:if="${param.error}" id="login-error" class="alert alert-error">E-posta veya şifre hatalı.</div>
-    <form th:action="@{/login}" method="post" class="stack" id="login-form">
-        <label>E-posta <input id="email" name="email" type="email" required autofocus></label>
-        <label>Şifre <input id="password" name="password" type="password" required></label>
-        <button id="login-button" type="submit" class="btn">Giriş yap</button>
-    </form>
-    <p class="muted">Hesabınız yok mu? <a th:href="@{/register}">Kayıt olun</a>.</p>
+    <div class="card auth">
+        <div class="auth-side">
+            <h2>Tekrar hoş geldin</h2>
+            <p>Hesabına giriş yap ve kaldığın yerden devam et.</p>
+            <ul>
+                <li>Öğrenciler başvurularını takip eder</li>
+                <li>Şirketler ilan açar ve adayları değerlendirir</li>
+                <li>Kariyer merkezi şirketleri onaylar</li>
+            </ul>
+        </div>
+        <div class="auth-form">
+            <h1>Giriş yap</h1>
+            <p class="lead">E-posta adresin ve şifrenle giriş yap.</p>
+            <div th:replace="~{fragments :: flash}"></div>
+            <div th:if="${param.error}" id="login-error" class="alert alert-error">E-posta veya şifre hatalı.</div>
+            <div th:if="${param.logout}" class="alert alert-success">Çıkış yaptınız.</div>
+            <form th:action="@{/login}" method="post" class="stack" id="login-form">
+                <label>E-posta <input id="email" name="email" type="email" autocomplete="username" required autofocus></label>
+                <label>Şifre <input id="password" name="password" type="password" autocomplete="current-password" required></label>
+                <button id="login-button" type="submit" class="btn btn-block">Giriş yap</button>
+            </form>
+            <p class="muted small" style="margin-top:18px">Hesabın yok mu? <a th:href="@{/register}">Kayıt ol</a></p>
+        </div>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

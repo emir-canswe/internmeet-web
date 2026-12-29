@@ -34,7 +34,7 @@ jobs:
       - name: Derle
         run: ./mvnw -B -ntp compile
 
-  # 2) Unit Test: JUnit birim testleri (*Test.java)
+  # 2) Unit Test: JUnit birim testleri (*Test.java) + kapsama kalite kapisi (JaCoCo check)
   unit-test:
     name: 2. Unit Test
     needs: build
@@ -77,13 +77,15 @@ jobs:
         run: ./mvnw -B -ntp verify -DskipUnitTests=true -DskipE2ETests=true
       - name: Test ozetini yaz
         if: always()
-        run: python3 scripts/ci/test_summary.py "Integration Test sonuçları" target/failsafe-reports
+        run: python3 scripts/ci/test_summary.py "Integration Test sonuçları" target/failsafe-reports target/site/jacoco-it/jacoco.csv
       - name: Entegrasyon test raporunu sakla
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: integration-test-reports
-          path: target/failsafe-reports/
+          path: |
+            target/failsafe-reports/
+            target/site/jacoco-it/
           if-no-files-found: ignore
 
   # 4) E2E Test: Selenium WebDriver ile gercek (headless) Chrome'da ogrenci ve sirket senaryolari (*E2E.java)
@@ -104,7 +106,7 @@ jobs:
         run: ./mvnw -B -ntp verify -DskipUnitTests=true -DskipIntegrationTests=true
       - name: Test ozetini yaz
         if: always()
-        run: python3 scripts/ci/test_summary.py "E2E Test sonuçları" target/e2e-reports
+        run: python3 scripts/ci/test_summary.py "E2E Test sonuçları" target/e2e-reports target/site/jacoco-it/jacoco.csv
       - name: E2E raporlarini ve hata ekran goruntulerini sakla
         if: always()
         uses: actions/upload-artifact@v4
@@ -113,15 +115,110 @@ jobs:
           path: |
             target/e2e-reports/
             target/e2e-screenshots/
+            target/site/jacoco-it/
           if-no-files-found: ignore
 
-  # 5) AI Agent Test: LLM tabanli test ajani (sonraki asamada eklenecek)
+  # 5) AI Agent Test: yerel LLM (Ollama, GitHub runner uzerinde) ile calisan test ajani.
+  # Uygulama + PostgreSQL gecici olarak ayaga kaldirilir; ajan README'deki is kurallarindan senaryo uretir, API'de
+  # calistirir, sonuclari kurallari bilen oracle ile denetler, bozuk girdi dener, eksik testleri ve loglari inceler.
+  # Kural ihlali veya sunucu hatasi bulunursa asama basarisiz olur ve deploy yapilmaz.
+  # Model runner'da calisir: kod, veri ve rapor hicbir harici LLM servisine gonderilmez.
   ai-agent-test:
     name: 5. AI Agent Test
     needs: e2e-test
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AI_MODEL: qwen2.5:3b
+      OLLAMA_MODELS: /home/runner/.ollama/models
+      DB_PASSWORD: ai-${{ github.run_id }}-${{ github.run_attempt }}
+      BOOTSTRAP_ADMIN_PASSWORD: admin-${{ github.run_id }}
+      BOOTSTRAP_CAREER_CENTER_PASSWORD: kariyer-${{ github.run_id }}
+      APP_IMAGE: internmeet-web:ai-test
+      APP_VERSION: ${{ github.sha }}
+      COMPOSE: docker compose -p internmeet-ai -f deploy/compose.yaml
     steps:
-      - run: echo "::notice::AI Agent testi henuz eklenmedi. Bkz. docs/ROADMAP.md"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Model onbellegi
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.ollama/models
+          key: ollama-${{ env.AI_MODEL }}
+      - name: Ollama kur ve baslat
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama || true
+          nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:11434/api/tags >/dev/null && break; sleep 2; done
+          ollama pull "$AI_MODEL"
+      - name: Uygulamayi test ortaminda baslat
+        run: |
+          $COMPOSE up -d --build
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/actuator/health | grep -q '"UP"' && { echo "Uygulama hazir"; exit 0; }
+            sleep 3
+          done
+          $COMPOSE logs app; exit 1
+      - name: AI test ajanini calistir
+        env:
+          AI_AGENT_DB_EXEC: docker compose -p internmeet-ai -f deploy/compose.yaml exec -T db psql -U internmeet -d internmeet -c
+          AI_AGENT_LOGS_CMD: docker compose -p internmeet-ai -f deploy/compose.yaml logs app
+        run: python3 scripts/ai_agent/agent.py --out target/ai-agent run --base-url http://localhost:8080
+      - name: AI ajan raporunu sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-agent-report
+          path: target/ai-agent/
+          if-no-files-found: ignore
+      - name: Test ortamini kaldir
+        if: always()
+        run: $COMPOSE down -v
+
+  # Bir test asamasi basarisiz olursa: test raporlari ve son commit yerel LLM'e inceletilir, olasi neden pipeline
+  # ozetine yazilir. Bu is pipeline'i gecirmez; yalnizca hata analizini raporlar.
+  ai-failure-analysis:
+    name: AI Hata Analizi
+    needs: [unit-test, integration-test, e2e-test]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AI_MODEL: qwen2.5:3b
+      OLLAMA_MODELS: /home/runner/.ollama/models
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/download-artifact@v4
+        with:
+          path: reports
+      - name: Model onbellegi
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.ollama/models
+          key: ollama-${{ env.AI_MODEL }}
+      - name: Ollama kur ve baslat
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama || true
+          nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:11434/api/tags >/dev/null && break; sleep 2; done
+          ollama pull "$AI_MODEL"
+      - name: Basarisiz asamayi analiz et
+        run: |
+          stage="${{ needs.unit-test.result == 'failure' && 'Unit Test' || needs.integration-test.result == 'failure' && 'Integration Test' || 'E2E Test' }}"
+          python3 scripts/ai_agent/agent.py --out target/ai-agent analyze --stage "$stage" --reports reports
+      - name: Analiz raporunu sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-failure-analysis
+          path: target/ai-agent/
+          if-no-files-found: ignore
 
   # 6) Deploy: yalnizca main dalina push'ta ve onceki tum asamalar gectiyse.
   # Docker imaji kurulur, uygulama + PostgreSQL ile test ortaminda ayaga kaldirilir, /actuator/health ve duman testi

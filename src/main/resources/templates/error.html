@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="tr" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Hata · InternMeet</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
-</head>
+<head th:replace="~{fragments :: head('Hata')}"></head>
 <body>
+<header th:replace="~{fragments :: header}"></header>
 <main class="container">
-    <h1 id="error-status" th:text="${status}">Hata</h1>
-    <p class="lead" th:text="${status == 404 ? 'Aradığınız sayfa bulunamadı.' : (status == 403 ? 'Bu sayfaya erişim yetkiniz yok.' : 'Beklenmeyen bir hata oluştu.')}">
-        Beklenmeyen bir hata oluştu.</p>
-    <p th:if="${message}" id="error-message" class="muted" th:text="${message}">Ayrıntı</p>
-    <a class="btn" th:href="@{/}">Ana sayfaya dön</a>
+    <div class="error-box">
+        <p class="error-code" id="error-status" th:text="${status}">Hata</p>
+        <h1 th:text="${status == 404 ? 'Sayfa bulunamadı' : (status == 403 ? 'Erişim yetkiniz yok' : 'Bir şeyler ters gitti')}">Hata</h1>
+        <p class="lead" th:text="${status == 404 ? 'Aradığınız sayfa kaldırılmış ya da hiç var olmamış olabilir.' : (status == 403 ? 'Bu sayfa hesabınızın rolüne açık değil.' : 'Beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin.')}">Açıklama</p>
+        <p th:if="${message}" id="error-message" class="muted small" th:text="${message}">Ayrıntı</p>
+        <a class="btn" th:href="@{/}">Ana sayfaya dön</a>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

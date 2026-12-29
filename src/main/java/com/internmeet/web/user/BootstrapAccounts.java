@@ -1,5 +1,7 @@
 package com.internmeet.web.user;
 
+import java.util.Locale;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,10 +48,16 @@ public class BootstrapAccounts implements ApplicationRunner {
     }
 
     private void createIfMissing(String email, String password, String fullName, Role role) {
-        if (password == null || password.isBlank() || users.existsByEmail(email)) {
+        if (password == null || password.isBlank()) {
             return;
         }
-        users.save(new User(email.toLowerCase(), fullName, passwordEncoder.encode(password), role));
+        // Kayıt sırasında e-postalar küçük harfe çevrildiği için kontrol de aynı biçimle yapılır;
+        // aksi halde büyük harfli bir e-postayla ikinci açılışta aynı hesap tekrar eklenmeye çalışılır.
+        String normalized = email.strip().toLowerCase(Locale.ROOT);
+        if (users.existsByEmail(normalized)) {
+            return;
+        }
+        users.save(new User(normalized, fullName, passwordEncoder.encode(password), role));
         log.info("{} hesabı oluşturuldu: {}", role, email);
     }
 }

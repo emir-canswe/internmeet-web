@@ -4,34 +4,37 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title} + ' · InternMeet'">InternMeet</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233d5afe'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='16' text-anchor='middle' fill='white'%3EIM%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 
-<header th:fragment="header" class="topbar">
+<!-- Üst menü. Oturum bilgisi @web'den okunur; böylece hata sayfalarında da doğru görünür. -->
+<header th:fragment="header" class="topbar" th:with="me=${@web.currentUser()}">
     <div class="container topbar-inner">
-        <a class="brand" th:href="@{/}" id="nav-home">InternMeet</a>
+        <a class="brand" th:href="@{/}" id="nav-home"><span class="brand-mark">IM</span>InternMeet</a>
         <nav class="nav">
-            <a th:href="@{/}">İlanlar</a>
-            <th:block th:if="${currentUser != null and currentUser.role.name() == 'STUDENT'}">
-                <a id="nav-cv" th:href="@{/student/cv}">CV'm</a>
-                <a id="nav-applications" th:href="@{/student/applications}">Başvurularım</a>
+            <a th:href="@{/}" th:classappend="${@web.active('/')} ? 'active'">İlanlar</a>
+            <th:block th:if="${me != null and me.role().name() == 'STUDENT'}">
+                <a id="nav-applications" th:href="@{/student/applications}"
+                   th:classappend="${@web.active('/student/applications')} ? 'active'">Başvurularım</a>
+                <a id="nav-cv" th:href="@{/student/cv}" th:classappend="${@web.active('/student/cv')} ? 'active'">CV'm</a>
             </th:block>
-            <a th:if="${currentUser != null and currentUser.role.name() == 'COMPANY'}" id="nav-company"
-               th:href="@{/company}">Şirket Paneli</a>
-            <a th:if="${currentUser != null and currentUser.role.name() == 'CAREER_CENTER'}" id="nav-career-center"
-               th:href="@{/career-center}">Şirket Onayları</a>
-            <a th:if="${currentUser != null and currentUser.role.name() == 'ADMIN'}" id="nav-admin"
-               th:href="@{/admin/users}">Kullanıcılar</a>
+            <a th:if="${me != null and me.role().name() == 'COMPANY'}" id="nav-company" th:href="@{/company}"
+               th:classappend="${@web.active('/company')} ? 'active'">Şirket Paneli</a>
+            <a th:if="${me != null and me.role().name() == 'CAREER_CENTER'}" id="nav-career-center"
+               th:href="@{/career-center}" th:classappend="${@web.active('/career-center')} ? 'active'">Şirket Onayları</a>
+            <a th:if="${me != null and me.role().name() == 'ADMIN'}" id="nav-admin" th:href="@{/admin/users}"
+               th:classappend="${@web.active('/admin')} ? 'active'">Kullanıcılar</a>
         </nav>
         <div class="nav-user">
-            <th:block th:if="${currentUser == null}">
-                <a id="nav-login" th:href="@{/login}">Giriş</a>
+            <th:block th:if="${me == null}">
+                <a id="nav-login" class="btn btn-small btn-ghost" th:href="@{/login}">Giriş</a>
                 <a id="nav-register" class="btn btn-small" th:href="@{/register}">Kayıt ol</a>
             </th:block>
-            <th:block th:if="${currentUser != null}">
-                <span id="nav-user-email" class="muted" th:text="${currentUser.email}">e-posta</span>
-                <span class="tag" th:text="${@labels.role(currentUser.role)}">Rol</span>
+            <th:block th:if="${me != null}">
+                <span id="nav-user-email" class="email" th:text="${me.email()}">e-posta</span>
+                <span class="tag tag-plain" th:text="${@labels.role(me.role())}">Rol</span>
                 <form th:action="@{/logout}" method="post" class="inline">
                     <button id="logout-button" type="submit" class="btn btn-small btn-ghost">Çıkış</button>
                 </form>
@@ -45,6 +48,13 @@
     <div th:if="${error}" id="flash-error" class="alert alert-error" th:attr="data-code=${errorCode}"
          th:text="${error}">Hata</div>
 </div>
+
+<footer th:fragment="footer" class="footer">
+    <div class="container">
+        <span>InternMeet · Öğrenciler için staj platformu</span>
+        <span>CI/CD ve Yapay Zekâ Destekli Test Otomasyonu dersi projesi</span>
+    </div>
+</footer>
 
 </body>
 </html>

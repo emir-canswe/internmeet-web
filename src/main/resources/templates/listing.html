@@ -3,30 +3,74 @@
 <head th:replace="~{fragments :: head(${listing.title})}"></head>
 <body>
 <header th:replace="~{fragments :: header}"></header>
-<main class="container">
+<main class="container" th:with="me=${@web.currentUser()}, expired=${@labels.daysLeft(listing.deadline) < 0}">
+    <a class="back-link" th:href="@{/}">← Tüm ilanlar</a>
     <div th:replace="~{fragments :: flash}"></div>
-    <h1 id="listing-title" th:text="${listing.title}">Başlık</h1>
-    <p class="lead">
-        <span id="listing-company" th:text="${company.name}">Şirket</span> ·
-        <span th:text="${listing.city}">Şehir</span>
-    </p>
-    <div class="card">
-        <p th:text="${listing.description}">Açıklama</p>
-        <p class="meta">
-            Kontenjan: <strong id="listing-quota" th:text="${listing.quota}">1</strong> ·
-            Son başvuru: <strong id="listing-deadline"
-                                 th:text="${#temporals.format(listing.deadline, 'dd.MM.yyyy')}">01.01.2027</strong>
-        </p>
+
+    <div class="detail-head">
+        <span class="avatar" th:text="${@labels.initial(company.name)}">A</span>
+        <div>
+            <h1 id="listing-title" th:text="${listing.title}">Başlık</h1>
+            <div class="meta-row">
+                <span id="listing-company" th:text="${company.name}">Şirket</span>
+                <span th:if="${listing.city}" th:text="'📍 ' + ${listing.city}">Şehir</span>
+            </div>
+        </div>
     </div>
 
-    <form th:if="${currentUser != null and currentUser.role.name() == 'STUDENT'}"
-          th:action="@{/student/listings/{id}/apply(id=${listing.id})}" method="post">
-        <button id="apply-button" type="submit" class="btn">Başvur</button>
-    </form>
-    <p th:if="${currentUser == null}" class="muted">
-        Başvurmak için <a id="login-to-apply" th:href="@{/login}">giriş yapın</a> veya
-        <a th:href="@{/register}">öğrenci olarak kayıt olun</a>.
-    </p>
+    <div class="detail-grid">
+        <section class="card">
+            <h2>İlan açıklaması</h2>
+            <p class="description" style="margin-top:12px" th:text="${listing.description ?: 'Açıklama eklenmemiş.'}">Açıklama</p>
+            <th:block th:if="${company.description}">
+                <h2 style="margin-top:24px">Şirket hakkında</h2>
+                <p class="description" style="margin-top:12px" th:text="${company.description}">Şirket</p>
+            </th:block>
+        </section>
+
+        <aside class="card side-card">
+            <dl class="facts">
+                <div><dt>Kontenjan</dt><dd id="listing-quota" th:text="${listing.quota}">1</dd></div>
+                <div><dt>Kabul edilen</dt><dd><span id="listing-accepted" th:text="${acceptedCount}">0</span> / <span th:text="${listing.quota}">1</span></dd></div>
+                <div><dt>Son başvuru</dt><dd id="listing-deadline" th:text="${#temporals.format(listing.deadline, 'dd.MM.yyyy')}">01.01.2027</dd></div>
+                <div><dt>Kalan süre</dt><dd><span class="chip" th:classappend="${@labels.deadlineClass(listing.deadline)}"
+                                                  th:text="${@labels.deadlineText(listing.deadline)}">Kalan</span></dd></div>
+            </dl>
+
+            <!-- Misafir -->
+            <th:block th:if="${me == null}">
+                <p class="muted small">Başvurmak için giriş yapın veya öğrenci olarak kayıt olun.</p>
+                <div class="actions">
+                    <a id="login-to-apply" class="btn" th:href="@{/login}">Giriş yap</a>
+                    <a class="btn btn-ghost" th:href="@{/register}">Kayıt ol</a>
+                </div>
+            </th:block>
+
+            <!-- Öğrenci -->
+            <th:block th:if="${me != null and me.role().name() == 'STUDENT'}">
+                <div th:if="${myApplication != null}" id="already-applied" class="alert alert-info" style="margin:0">
+                    Bu ilana başvurdunuz. Durum:
+                    <span class="tag application-status" th:classappend="'tag-' + ${myApplication.status}"
+                          th:text="${@labels.application(myApplication.status)}">Beklemede</span>
+                    <div style="margin-top:8px"><a th:href="@{/student/applications}">Başvurularıma git →</a></div>
+                </div>
+                <th:block th:if="${myApplication == null}">
+                    <div th:if="${expired}" id="deadline-passed" class="alert alert-warn" style="margin:0">
+                        Bu ilanın son başvuru tarihi geçti.</div>
+                    <div th:if="${!expired and quotaFull}" id="quota-full" class="alert alert-warn" style="margin:0">
+                        Bu ilanın kontenjanı doldu.</div>
+                    <th:block th:if="${!expired and !quotaFull}">
+                        <div th:unless="${cvComplete}" id="cv-hint" class="alert alert-warn small">
+                            Başvurmak için önce <a th:href="@{/student/cv}">CV'nizi tamamlayın</a>.</div>
+                        <form th:action="@{/student/listings/{id}/apply(id=${listing.id})}" method="post">
+                            <button id="apply-button" type="submit" class="btn btn-block">Başvur</button>
+                        </form>
+                    </th:block>
+                </th:block>
+            </th:block>
+        </aside>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

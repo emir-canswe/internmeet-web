@@ -13,9 +13,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.internmeet.web.application.ApplicationService;
 import com.internmeet.web.common.DomainException;
 import com.internmeet.web.company.Company;
 import com.internmeet.web.company.CompanyService;
+import com.internmeet.web.cv.Cv;
+import com.internmeet.web.cv.CvService;
 import com.internmeet.web.listing.InternshipListing;
 import com.internmeet.web.listing.ListingFilter;
 import com.internmeet.web.listing.ListingService;
@@ -29,12 +32,16 @@ public class PublicPagesController {
     private final ListingService listingService;
     private final CompanyService companyService;
     private final UserService userService;
+    private final ApplicationService applicationService;
+    private final CvService cvService;
 
     public PublicPagesController(ListingService listingService, CompanyService companyService,
-            UserService userService) {
+            UserService userService, ApplicationService applicationService, CvService cvService) {
         this.listingService = listingService;
         this.companyService = companyService;
         this.userService = userService;
+        this.applicationService = applicationService;
+        this.cvService = cvService;
     }
 
     /** Ana sayfa: herkesin (misafirler dahil) gördüğü yayındaki ilanlar. */
@@ -49,14 +56,24 @@ public class PublicPagesController {
                 .map(companyService::getById).collect(Collectors.toMap(Company::getId, Function.identity()));
         model.addAttribute("listings", listings);
         model.addAttribute("companies", companies);
+        model.addAttribute("publishedCount", filter.isEmpty() ? listings.size() : listingService.listPublished().size());
         return "index";
     }
 
     @GetMapping("/listings/{id}")
-    public String listing(@PathVariable Long id, Model model) {
+    public String listing(@PathVariable Long id, @AuthenticationPrincipal AppUserDetails me, Model model) {
         InternshipListing listing = listingService.getPublished(id);
+        long accepted = applicationService.acceptedCount(id);
         model.addAttribute("listing", listing);
         model.addAttribute("company", companyService.getById(listing.getCompanyId()));
+        model.addAttribute("acceptedCount", accepted);
+        model.addAttribute("quotaFull", accepted >= listing.getQuota());
+        if (me != null && me.role() == Role.STUDENT) {
+            // Öğrenci bu ilana daha önce başvurduysa buton yerine başvurunun durumu gösterilir (Kural 4).
+            model.addAttribute("myApplication", applicationService.listForStudent(me.id()).stream()
+                    .filter(a -> a.getListingId().equals(id)).findFirst().orElse(null));
+            model.addAttribute("cvComplete", cvService.findByStudent(me.id()).map(Cv::isComplete).orElse(false));
+        }
         return "listing";
     }
 

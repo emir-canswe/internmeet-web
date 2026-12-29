@@ -22,6 +22,9 @@
 		<skipIntegrationTests>false</skipIntegrationTests>
 		<skipE2ETests>false</skipE2ETests>
 		<jacoco.version>0.8.16</jacoco.version>
+		<!-- Is kurali paketleri icin en dusuk birim test kapsami -->
+		<coverage.line.minimum>0.85</coverage.line.minimum>
+		<coverage.branch.minimum>0.75</coverage.branch.minimum>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -156,6 +159,55 @@
 						<phase>test</phase>
 						<goals>
 							<goal>report</goal>
+						</goals>
+					</execution>
+					<!-- Kalite kapisi: is kurallarinin bulundugu paketlerde birim test kapsami esigin altina dusarsa
+					     Unit Test asamasi basarisiz olur. Controller/arayuz kodu entegrasyon ve E2E testleriyle sinanir. -->
+					<execution>
+						<id>check</id>
+						<phase>test</phase>
+						<goals>
+							<goal>check</goal>
+						</goals>
+						<configuration>
+							<excludes>
+								<exclude>com/internmeet/web/api/**</exclude>
+								<exclude>com/internmeet/web/ui/**</exclude>
+								<exclude>com/internmeet/web/security/**</exclude>
+								<exclude>com/internmeet/web/config/**</exclude>
+								<exclude>com/internmeet/web/InternmeetWebApplication*</exclude>
+							</excludes>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>${coverage.line.minimum}</minimum>
+										</limit>
+										<limit>
+											<counter>BRANCH</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>${coverage.branch.minimum}</minimum>
+										</limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
+					</execution>
+					<!-- Entegrasyon ve E2E testlerinin kapsami: target/site/jacoco-it/index.html -->
+					<execution>
+						<id>prepare-agent-integration</id>
+						<goals>
+							<goal>prepare-agent-integration</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report-integration</id>
+						<phase>post-integration-test</phase>
+						<goals>
+							<goal>report-integration</goal>
 						</goals>
 					</execution>
 				</executions>
