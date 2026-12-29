@@ -3,36 +3,57 @@
 <head th:replace="~{fragments :: head('CV')}"></head>
 <body>
 <header th:replace="~{fragments :: header}"></header>
-<main class="container">
+<main class="container" th:with="percent=${@labels.cvPercent(cv)}">
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>CV'm</h1>
-    <p class="lead">Başvuru yapabilmek için yıldızlı (*) alanların hepsini doldurun.</p>
-
-    <div th:if="${cv != null and cv.complete}" id="cv-complete" class="alert alert-success">CV'niz başvuru için hazır.</div>
-    <div th:if="${cv == null or !cv.complete}" id="cv-incomplete" class="alert alert-error">
-        CV'niz eksik.
-        <span th:if="${cv != null}">Eksik alanlar: <span id="cv-missing" th:text="${#strings.listJoin(cv.missingRequiredFields(), ', ')}">phone</span></span>
+    <div class="page-head">
+        <div>
+            <h1>CV'm</h1>
+            <p class="lead">Başvuru yapabilmek için yıldızlı (*) alanların hepsini doldur.</p>
+        </div>
     </div>
 
-    <form th:action="@{/student/cv}" method="post" class="stack" id="cv-form">
-        <div class="grid-2">
-            <label>Ad soyad * <input id="fullName" name="fullName" th:value="${cv?.fullName}"></label>
-            <label>E-posta * <input id="email" name="email" type="email" th:value="${cv?.email}"></label>
-        </div>
-        <div class="grid-2">
-            <label>Telefon * <input id="phone" name="phone" th:value="${cv?.phone}"></label>
-            <label>Mezuniyet yılı * <input id="graduationYear" name="graduationYear" type="number" min="1950" max="2100"
-                                           th:value="${cv?.graduationYear}"></label>
-        </div>
-        <label>Üniversite * <input id="university" name="university" th:value="${cv?.university}"></label>
-        <label>Bölüm * <input id="department" name="department" th:value="${cv?.department}"></label>
-        <label>Yetenekler * (virgülle ayırın)
-            <input id="skills" name="skills" placeholder="Java, SQL, Docker"
-                   th:value="${cv != null ? #strings.listJoin(cv.skills, ', ') : ''}">
-        </label>
-        <label>Hakkımda <textarea id="about" name="about" th:text="${cv?.about}"></textarea></label>
-        <button id="save-cv-button" type="submit" class="btn">Kaydet</button>
-    </form>
+    <div class="detail-grid">
+        <section class="card">
+            <form th:action="@{/student/cv}" method="post" class="stack" id="cv-form">
+                <h2>Kişisel bilgiler</h2>
+                <div class="grid-2">
+                    <label>Ad soyad * <input id="fullName" name="fullName" th:value="${cv?.fullName}"></label>
+                    <label>E-posta * <input id="email" name="email" type="email" th:value="${cv?.email}"></label>
+                </div>
+                <label>Telefon * <input id="phone" name="phone" th:value="${cv?.phone}" placeholder="05xx xxx xx xx"></label>
+                <h2 style="margin-top:8px">Eğitim</h2>
+                <div class="grid-2">
+                    <label>Üniversite * <input id="university" name="university" th:value="${cv?.university}"></label>
+                    <label>Bölüm * <input id="department" name="department" th:value="${cv?.department}"></label>
+                </div>
+                <label>Mezuniyet yılı * <input id="graduationYear" name="graduationYear" type="number" min="1950" max="2100"
+                                               th:value="${cv?.graduationYear}"></label>
+                <h2 style="margin-top:8px">Yetenekler ve hakkımda</h2>
+                <label>Yetenekler * <span class="hint">Virgülle ayır: Java, SQL, Docker</span>
+                    <input id="skills" name="skills" placeholder="Java, SQL, Docker"
+                           th:value="${cv != null ? #strings.listJoin(cv.skills, ', ') : ''}">
+                </label>
+                <label>Hakkımda <textarea id="about" name="about" th:text="${cv?.about}"
+                                          placeholder="Kendini ve aradığın stajı kısaca anlat"></textarea></label>
+                <div><button id="save-cv-button" type="submit" class="btn">Kaydet</button></div>
+            </form>
+        </section>
+
+        <aside class="card side-card">
+            <h2>CV durumu</h2>
+            <p class="muted small" style="margin:6px 0 10px"><strong th:text="${percent} + '%'">0%</strong> tamamlandı</p>
+            <div class="progress" id="cv-progress" th:classappend="${percent == 100} ? 'done'">
+                <span th:style="'width:' + ${percent} + '%'"></span></div>
+            <div th:if="${cv != null and cv.complete}" id="cv-complete" class="alert alert-success" style="margin:16px 0 0">
+                CV'n başvuru için hazır. <a th:href="@{/}">İlanlara göz at →</a></div>
+            <div th:if="${cv == null or !cv.complete}" id="cv-incomplete" class="alert alert-warn" style="margin:16px 0 0">
+                <span th:if="${cv == null}">Henüz CV oluşturmadın.</span>
+                <span th:if="${cv != null}">Eksik alanlar: <strong id="cv-missing"
+                        th:text="${@labels.cvFields(cv.missingRequiredFields())}">Telefon</strong></span>
+            </div>
+        </aside>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

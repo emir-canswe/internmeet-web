@@ -4,21 +4,37 @@
 <body>
 <header th:replace="~{fragments :: header}"></header>
 <main class="container">
-    <div th:replace="~{fragments :: flash}"></div>
-    <h1>Kayıt ol</h1>
-    <p class="lead">Öğrenci olarak staj ilanlarına başvurabilir, şirket olarak ilan açabilirsiniz.</p>
-    <form th:action="@{/register}" method="post" class="stack" id="register-form">
-        <label>Ad soyad <input id="fullName" name="fullName" th:value="${fullName}" required></label>
-        <label>E-posta <input id="email" name="email" type="email" th:value="${email}" required></label>
-        <label>Şifre (en az 8 karakter) <input id="password" name="password" type="password" required></label>
-        <label>Hesap türü
-            <select id="role" name="role" required>
-                <option value="STUDENT" th:selected="${role == null or role.name() == 'STUDENT'}">Öğrenci</option>
-                <option value="COMPANY" th:selected="${role != null and role.name() == 'COMPANY'}">Şirket</option>
-            </select>
-        </label>
-        <button id="register-button" type="submit" class="btn">Kayıt ol</button>
-    </form>
+    <div class="card auth">
+        <div class="auth-side">
+            <h2>InternMeet'e katıl</h2>
+            <p>Öğrenci olarak staj ilanlarına başvurabilir, şirket olarak ilan açabilirsin.</p>
+            <ul>
+                <li>Dijital CV ile tek tıkla başvuru</li>
+                <li>Başvuru durumunu adım adım takip</li>
+                <li>Kariyer merkezi onaylı güvenilir şirketler</li>
+            </ul>
+        </div>
+        <div class="auth-form">
+            <h1>Kayıt ol</h1>
+            <p class="lead">Birkaç saniyede hesabını oluştur.</p>
+            <div th:replace="~{fragments :: flash}"></div>
+            <form th:action="@{/register}" method="post" class="stack" id="register-form">
+                <label>Hesap türü
+                    <select id="role" name="role" required>
+                        <option value="STUDENT" th:selected="${role == null or role.name() == 'STUDENT'}">Öğrenci – staj arıyorum</option>
+                        <option value="COMPANY" th:selected="${role != null and role.name() == 'COMPANY'}">Şirket – stajyer arıyorum</option>
+                    </select>
+                </label>
+                <label>Ad soyad <input id="fullName" name="fullName" th:value="${fullName}" autocomplete="name" required></label>
+                <label>E-posta <input id="email" name="email" type="email" th:value="${email}" autocomplete="email" required></label>
+                <label>Şifre <span class="hint">En az 8 karakter</span>
+                    <input id="password" name="password" type="password" autocomplete="new-password" required></label>
+                <button id="register-button" type="submit" class="btn btn-block">Kayıt ol</button>
+            </form>
+            <p class="muted small" style="margin-top:18px">Zaten hesabın var mı? <a th:href="@{/login}">Giriş yap</a></p>
+        </div>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

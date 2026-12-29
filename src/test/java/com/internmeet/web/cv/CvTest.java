@@ -15,6 +15,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 class CvTest {
 
     @Test
+    void zorunluAlanlarinTurkceAdlariVardir() {
+        assertThat(Cv.requiredFieldCount()).isEqualTo(7);
+        assertThat(Cv.fieldLabel("phone")).isEqualTo("Telefon");
+        assertThat(Cv.fieldLabel("graduationYear")).isEqualTo("Mezuniyet yılı");
+        assertThat(Cv.fieldLabel("bilinmeyen")).as("bilinmeyen alan adı olduğu gibi döner").isEqualTo("bilinmeyen");
+    }
+
+    @Test
     void tumZorunluAlanlarDoluysaCvTamdir() {
         Cv cv = TestCvs.complete(1);
 

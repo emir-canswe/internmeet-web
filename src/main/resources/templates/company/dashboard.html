@@ -5,63 +5,89 @@
 <header th:replace="~{fragments :: header}"></header>
 <main class="container">
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>Şirket Paneli</h1>
 
     <section th:if="${company == null}" id="company-profile-form-section">
-        <p class="lead">İlan açabilmek için önce şirket profilinizi oluşturun. Profil kariyer merkezi onayına gider.</p>
-        <form th:action="@{/company/profile}" method="post" class="stack" id="company-profile-form">
-            <label>Şirket adı <input id="name" name="name" required></label>
-            <label>Şehir <input id="city" name="city"></label>
-            <label>Açıklama <textarea id="description" name="description"></textarea></label>
-            <button id="create-profile-button" type="submit" class="btn">Profili oluştur</button>
-        </form>
+        <div class="page-head"><div>
+            <h1>Şirket profilini oluştur</h1>
+            <p class="lead">İlan açabilmek için önce şirket profilini oluştur. Profil kariyer merkezinin onayına gider.</p>
+        </div></div>
+        <div class="card" style="max-width:640px">
+            <form th:action="@{/company/profile}" method="post" class="stack" id="company-profile-form">
+                <div class="grid-2">
+                    <label>Şirket adı <input id="name" name="name" required></label>
+                    <label>Şehir <input id="city" name="city"></label>
+                </div>
+                <label>Açıklama <textarea id="description" name="description"
+                                          placeholder="Şirketinizi ve stajyerlere ne sunduğunuzu kısaca anlatın"></textarea></label>
+                <div><button id="create-profile-button" type="submit" class="btn">Profili oluştur</button></div>
+            </form>
+        </div>
     </section>
 
     <section th:if="${company != null}">
         <div class="card card-row">
-            <div>
-                <h3 id="company-name" th:text="${company.name}">Şirket</h3>
-                <div class="meta" th:text="${company.city}">Şehir</div>
-                <p th:if="${company.rejectionReason}" class="meta">Red gerekçesi:
-                    <span id="company-rejection-reason" th:text="${company.rejectionReason}">gerekçe</span></p>
+            <div class="with-avatar">
+                <span class="avatar" th:text="${@labels.initial(company.name)}">A</span>
+                <div>
+                    <h1 id="company-name" style="font-size:1.4rem" th:text="${company.name}">Şirket</h1>
+                    <div class="meta-row"><span th:if="${company.city}" th:text="'📍 ' + ${company.city}">Şehir</span></div>
+                    <p th:if="${company.rejectionReason}" class="meta" style="margin:6px 0 0">Red gerekçesi:
+                        <strong id="company-rejection-reason" th:text="${company.rejectionReason}">gerekçe</strong></p>
+                </div>
             </div>
             <span id="company-status" class="tag" th:classappend="'tag-' + ${company.status}"
                   th:attr="data-status=${company.status}" th:text="${@labels.company(company.status)}">Durum</span>
         </div>
-        <p th:if="${!company.approved}" class="muted" id="approval-notice">
-            Şirketiniz kariyer merkezi tarafından onaylanmadan ilanlarınızı yayınlayamazsınız; taslak hazırlayabilirsiniz.
-        </p>
-
-        <div class="card-row">
-            <h2>İlanlarım</h2>
-            <a id="new-listing-link" class="btn btn-small" th:href="@{/company/listings/new}">Yeni ilan</a>
+        <div th:if="${!company.approved}" class="alert alert-warn" id="approval-notice">
+            Şirketin kariyer merkezi tarafından onaylanmadan ilanlarını yayınlayamazsın; bu sırada taslak hazırlayabilirsin.
         </div>
-        <div th:if="${#lists.isEmpty(listings)}" id="no-listings" class="empty">Henüz ilanınız yok.</div>
-        <table th:unless="${#lists.isEmpty(listings)}" id="company-listings-table">
-            <thead><tr><th>Başlık</th><th>Kontenjan</th><th>Son başvuru</th><th>Durum</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="l : ${listings}" th:attr="data-listing-id=${l.id}">
-                <td th:text="${l.title}">Başlık</td>
-                <td th:text="${l.quota}">1</td>
-                <td th:text="${#temporals.format(l.deadline, 'dd.MM.yyyy')}">tarih</td>
-                <td><span class="tag listing-status" th:classappend="'tag-' + ${l.status}"
-                          th:text="${@labels.listing(l.status)}">Durum</span></td>
-                <td class="actions">
-                    <form th:if="${l.status.name() == 'DRAFT'}" th:action="@{/company/listings/{id}/publish(id=${l.id})}"
-                          method="post" class="inline">
-                        <button type="submit" class="btn btn-small publish-button">Yayınla</button>
-                    </form>
-                    <a th:if="${l.status.name() != 'DRAFT'}" class="btn btn-small btn-ghost applications-link"
-                       th:href="@{/company/listings/{id}/applications(id=${l.id})}">Başvurular</a>
-                    <form th:if="${l.status.name() == 'PUBLISHED'}" th:action="@{/company/listings/{id}/close(id=${l.id})}"
-                          method="post" class="inline">
-                        <button type="submit" class="btn btn-small btn-ghost close-button">Kapat</button>
-                    </form>
-                </td>
-            </tr>
-            </tbody>
-        </table>
+
+        <div class="stats">
+            <div class="card stat"><strong id="stat-published" th:text="${publishedCount}">0</strong><span>Yayındaki ilan</span></div>
+            <div class="card stat"><strong id="stat-applications" th:text="${totalApplications}">0</strong><span>Toplam başvuru</span></div>
+            <div class="card stat"><strong id="stat-pending" th:text="${totalPending}">0</strong><span>İncelenmeyi bekleyen</span></div>
+        </div>
+
+        <div class="section-head">
+            <h2>İlanlarım</h2>
+            <a id="new-listing-link" class="btn btn-small" th:href="@{/company/listings/new}">+ Yeni ilan</a>
+        </div>
+        <div th:if="${#lists.isEmpty(listings)}" id="no-listings" class="empty">
+            <span class="empty-icon">📄</span>Henüz ilanın yok. İlk ilanını oluşturmak için "Yeni ilan"a tıkla.</div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(listings)}">
+            <table id="company-listings-table">
+                <thead><tr><th>Başlık</th><th>Kontenjan</th><th>Başvuru</th><th>Son başvuru</th><th>Durum</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="l : ${listings}" th:attr="data-listing-id=${l.id}">
+                    <td class="cell-title" th:text="${l.title}">Başlık</td>
+                    <td th:text="${l.quota}">1</td>
+                    <td><span th:text="${applicationCounts[l.id]}">0</span><span th:if="${pendingCounts[l.id] > 0}"
+                            class="count-badge" th:title="'İncelenmeyi bekleyen: ' + ${pendingCounts[l.id]}"
+                            th:text="${pendingCounts[l.id]} + ' yeni'">1</span></td>
+                    <td>
+                        <div th:text="${#temporals.format(l.deadline, 'dd.MM.yyyy')}">tarih</div>
+                        <div class="meta small" th:text="${@labels.deadlineText(l.deadline)}">kalan</div>
+                    </td>
+                    <td><span class="tag listing-status" th:classappend="'tag-' + ${l.status}"
+                              th:text="${@labels.listing(l.status)}">Durum</span></td>
+                    <td><div class="row-actions">
+                        <form th:if="${l.status.name() == 'DRAFT'}" th:action="@{/company/listings/{id}/publish(id=${l.id})}"
+                              method="post" class="inline">
+                            <button type="submit" class="btn btn-small publish-button">Yayınla</button>
+                        </form>
+                        <a th:if="${l.status.name() != 'DRAFT'}" class="btn btn-small btn-ghost applications-link"
+                           th:href="@{/company/listings/{id}/applications(id=${l.id})}">Başvurular</a>
+                        <form th:if="${l.status.name() == 'PUBLISHED'}" th:action="@{/company/listings/{id}/close(id=${l.id})}"
+                              method="post" class="inline">
+                            <button type="submit" class="btn btn-small btn-ghost close-button">Kapat</button>
+                        </form>
+                    </div></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
     </section>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

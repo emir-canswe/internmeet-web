@@ -5,30 +5,54 @@
 <header th:replace="~{fragments :: header}"></header>
 <main class="container">
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>Başvurularım</h1>
-    <p class="lead">Başvurularınızın hangi aşamada olduğunu buradan takip edebilirsiniz.</p>
-
-    <div th:if="${#lists.isEmpty(applications)}" id="no-applications" class="empty">
-        Henüz başvurunuz yok. <a th:href="@{/}">İlanlara göz atın</a>.
+    <div class="page-head">
+        <div>
+            <h1>Başvurularım</h1>
+            <p class="lead">Başvurularının hangi aşamada olduğunu buradan takip edebilirsin.</p>
+        </div>
+        <a class="btn btn-ghost" th:href="@{/}">İlanlara göz at</a>
     </div>
 
-    <table th:unless="${#lists.isEmpty(applications)}" id="applications-table">
-        <thead><tr><th>İlan</th><th>Başvuru tarihi</th><th>Durum</th><th></th></tr></thead>
-        <tbody>
-        <tr th:each="a : ${applications}" th:attr="data-application-id=${a.id}">
-            <td th:text="${listings[a.listingId].title}">İlan</td>
-            <td th:text="${@labels.dateTime(a.appliedAt)}">tarih</td>
-            <td><span class="tag application-status" th:classappend="'tag-' + ${a.status}"
-                      th:text="${@labels.application(a.status)}">Beklemede</span></td>
-            <td>
-                <form th:unless="${a.status.isFinal()}" th:action="@{/student/applications/{id}/withdraw(id=${a.id})}"
-                      method="post" class="inline">
-                    <button type="submit" class="btn btn-small btn-ghost withdraw-button">Geri çek</button>
-                </form>
-            </td>
-        </tr>
-        </tbody>
-    </table>
+    <div th:if="${#lists.isEmpty(applications)}" id="no-applications" class="empty">
+        <span class="empty-icon">📝</span>Henüz başvurun yok. <a th:href="@{/}">İlanlara göz at</a> ve ilk başvurunu yap.
+    </div>
+
+    <div id="applications-list">
+        <article th:each="a : ${applications}" class="card application-item" th:attr="data-application-id=${a.id}"
+                 th:with="l=${listings[a.listingId]}, step=${@labels.step(a.status)}">
+            <div class="card-row">
+                <div class="with-avatar">
+                    <span class="avatar" th:text="${@labels.initial(companies[l.companyId].name)}">A</span>
+                    <div>
+                        <h3 class="card-title"><a class="application-title" th:href="@{/listings/{id}(id=${l.id})}"
+                                                  th:text="${l.title}">İlan</a></h3>
+                        <div class="meta-row">
+                            <span th:text="${companies[l.companyId].name}">Şirket</span>
+                            <span th:text="'Başvuru: ' + ${@labels.dateTime(a.appliedAt)}">tarih</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <span class="tag application-status" th:classappend="'tag-' + ${a.status}"
+                          th:text="${@labels.application(a.status)}">Beklemede</span>
+                    <form th:unless="${a.status.isFinal()}" th:action="@{/student/applications/{id}/withdraw(id=${a.id})}"
+                          method="post" class="inline">
+                        <button type="submit" class="btn btn-small btn-ghost withdraw-button">Geri çek</button>
+                    </form>
+                </div>
+            </div>
+            <!-- Kural 7: Beklemede → İnceleniyor → Mülakat → Kabul / Red -->
+            <ol th:if="${step >= 0}" class="steps" th:classappend="'is-' + ${a.status}">
+                <li th:classappend="${step > 0} ? 'done' : (${step == 0} ? 'current')">Beklemede</li>
+                <li th:classappend="${step > 1} ? 'done' : (${step == 1} ? 'current')">İnceleniyor</li>
+                <li th:classappend="${step > 2} ? 'done' : (${step == 2} ? 'current')">Mülakat</li>
+                <li th:classappend="${step == 3} ? 'current'"
+                    th:text="${a.status.name() == 'ACCEPTED'} ? 'Kabul' : (${a.status.name() == 'REJECTED'} ? 'Red' : 'Sonuç')">Sonuç</li>
+            </ol>
+            <p th:if="${step < 0}" class="muted small" style="margin:12px 0 0">Bu başvuruyu geri çektin.</p>
+        </article>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

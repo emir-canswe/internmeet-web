@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
+import org.openqa.selenium.WindowType;
 
 import com.internmeet.web.common.ErrorCode;
 import com.internmeet.web.user.Role;
@@ -54,7 +55,7 @@ class StudentJourneyE2E extends E2ETestBase {
         fillCompleteCv("Ayşe Yılmaz");
         find(By.id("phone")).clear();
         submit(By.id("save-cv-button"));
-        assertThat(find(By.id("cv-missing")).getText()).contains("phone");
+        assertThat(find(By.id("cv-missing")).getText()).contains("Telefon");
         applyTo(LISTING);
         expectRuleError(ErrorCode.CV_INCOMPLETE);
 
@@ -67,11 +68,35 @@ class StudentJourneyE2E extends E2ETestBase {
         assertThat(successMessage()).contains("Başvurunuz alındı");
         assertThat(studentApplicationStatus(LISTING)).isEqualTo("Beklemede");
 
-        // Kural 4: aynı ilana ikinci başvuru yapılamaz
+        // Kural 4: başvurulan ilanda buton yerine başvurunun durumu gösterilir
+        openListingFromHome(LISTING);
+        assertThat(find(By.id("already-applied")).getText()).contains("Beklemede");
+        assertThat(isPresent(By.id("apply-button"))).isFalse();
+        open("/student/applications");
+        assertThat(findAll(By.cssSelector("#applications-list .application-item"))).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("İki sekmeden aynı ilana başvurulsa da yalnızca bir başvuru kabul edilir (Kural 4)")
+    void ikiSekmedenIkinciBasvuruReddedilir() {
+        approvedCompanyWithPublishedListing("ik@acme.com", "Acme Yazılım", LISTING, 2);
+        studentWithCompleteCv(STUDENT, "Ayşe Yılmaz");
+        login(STUDENT);
+
+        // Birinci sekmede ilan açık kalır (buton görünür), ikinci sekmeden başvurulur
+        openListingFromHome(LISTING);
+        String firstTab = driver().getWindowHandle();
+        driver().switchTo().newWindow(WindowType.TAB);
         applyTo(LISTING);
+        assertThat(successMessage()).contains("Başvurunuz alındı");
+        driver().close();
+        driver().switchTo().window(firstTab);
+
+        // Eski sekmedeki buton hâlâ görünür; sunucu ikinci başvuruyu reddeder
+        submit(By.id("apply-button"));
         expectRuleError(ErrorCode.DUPLICATE_APPLICATION);
         open("/student/applications");
-        assertThat(findAll(By.cssSelector("#applications-table tbody tr"))).hasSize(1);
+        assertThat(findAll(By.cssSelector("#applications-list .application-item"))).hasSize(1);
     }
 
     @Test
@@ -94,13 +119,17 @@ class StudentJourneyE2E extends E2ETestBase {
     void sonTarihiGecenIlanaBasvurulamaz() {
         approvedCompanyWithPublishedListing("ik@acme.com", "Acme Yazılım", LISTING, 2);
         studentWithCompleteCv(STUDENT, "Ayşe Yılmaz");
-        // Zamanı ileri saramadığımız için ilanın son tarihi veritabanında düne çekilir.
-        jdbc.update("UPDATE listings SET deadline = CURRENT_DATE - 1 WHERE title = ?", LISTING);
-
         login(STUDENT);
-        applyTo(LISTING);
+        openListingFromHome(LISTING);
 
+        // Sayfa açıkken süre dolar: zamanı ileri saramadığımız için son tarih veritabanında düne çekilir.
+        jdbc.update("UPDATE listings SET deadline = CURRENT_DATE - 1 WHERE title = ?", LISTING);
+        submit(By.id("apply-button"));
         expectRuleError(ErrorCode.DEADLINE_PASSED);
+
+        // Sayfa yenilenince başvuru butonu yerine "süresi doldu" uyarısı görünür
+        assertThat(find(By.id("deadline-passed")).getText()).contains("son başvuru tarihi geçti");
+        assertThat(isPresent(By.id("apply-button"))).isFalse();
         open("/student/applications");
         find(By.id("no-applications"));
     }

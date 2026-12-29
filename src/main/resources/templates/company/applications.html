@@ -4,41 +4,68 @@
 <body>
 <header th:replace="~{fragments :: header}"></header>
 <main class="container">
+    <a class="back-link" th:href="@{/company}">← Şirket paneli</a>
     <div th:replace="~{fragments :: flash}"></div>
-    <a th:href="@{/company}">← Şirket paneli</a>
-    <h1 id="listing-title" th:text="${listing.title}">İlan</h1>
-    <p class="lead">Kontenjan: <span id="listing-quota" th:text="${listing.quota}">1</span></p>
+    <div class="page-head">
+        <div>
+            <h1 id="listing-title" th:text="${listing.title}">İlan</h1>
+            <div class="meta-row">
+                <span th:text="${#lists.size(applications)} + ' başvuru'">0 başvuru</span>
+                <span>Kabul: <strong id="accepted-count" th:text="${acceptedCount}">0</strong> /
+                    <strong id="listing-quota" th:text="${listing.quota}">1</strong></span>
+                <span th:text="'Son başvuru ' + ${#temporals.format(listing.deadline, 'dd.MM.yyyy')}">tarih</span>
+            </div>
+        </div>
+        <span class="tag" th:classappend="'tag-' + ${listing.status}" th:text="${@labels.listing(listing.status)}">Durum</span>
+    </div>
 
-    <div th:if="${#lists.isEmpty(applications)}" id="no-applications" class="empty">Bu ilana henüz başvuru yok.</div>
+    <div th:if="${#lists.isEmpty(applications)}" id="no-applications" class="empty">
+        <span class="empty-icon">📭</span>Bu ilana henüz başvuru yok.</div>
 
     <article th:each="a : ${applications}" class="card application-card" th:attr="data-application-id=${a.id}"
-             th:with="cv=${cvs[a.studentId]}">
+             th:with="cv=${cvs[a.studentId]}, step=${@labels.step(a.status)}">
         <div class="card-row">
-            <div>
-                <h3 class="applicant-name" th:text="${cv != null ? cv.fullName : 'Öğrenci #' + a.studentId}">Ad</h3>
-                <div class="meta" th:if="${cv != null}">
-                    <span th:text="${cv.university}">Üniversite</span> · <span th:text="${cv.department}">Bölüm</span> ·
-                    <span th:text="${cv.graduationYear}">2027</span> mezunu
-                </div>
-                <div class="meta" th:if="${cv != null}">
-                    Yetenekler: <span th:text="${#strings.listJoin(cv.skills, ', ')}">Java</span> ·
-                    <span th:text="${cv.email}">e-posta</span> · <span th:text="${cv.phone}">telefon</span>
+            <div class="with-avatar">
+                <span class="avatar avatar-round" th:text="${@labels.initial(cv != null ? cv.fullName : '?')}">A</span>
+                <div>
+                    <h3 class="applicant-name card-title" th:text="${cv != null ? cv.fullName : 'Öğrenci #' + a.studentId}">Ad</h3>
+                    <div class="meta-row" th:if="${cv != null}">
+                        <span th:text="${cv.university} + ' · ' + ${cv.department}">Üniversite</span>
+                        <span th:text="${cv.graduationYear} + ' mezunu'">2027</span>
+                    </div>
+                    <div class="meta-row" th:if="${cv != null}">
+                        <span th:text="'✉ ' + ${cv.email}">e-posta</span><span th:text="'☎ ' + ${cv.phone}">telefon</span>
+                    </div>
+                    <div class="chips" th:if="${cv != null}">
+                        <span class="chip" th:each="s : ${cv.skills}" th:text="${s}">Java</span>
+                    </div>
+                    <p th:if="${cv != null and !#strings.isEmpty(cv.about)}" class="muted small" style="margin:10px 0 0" th:text="${cv.about}">Hakkında</p>
                 </div>
             </div>
             <span class="tag application-status" th:classappend="'tag-' + ${a.status}"
                   th:attr="data-status=${a.status}" th:text="${@labels.application(a.status)}">Durum</span>
         </div>
-        <div class="actions" th:unless="${a.status.isFinal()}">
+        <ol th:if="${step >= 0}" class="steps" th:classappend="'is-' + ${a.status}">
+            <li th:classappend="${step > 0} ? 'done' : (${step == 0} ? 'current')">Beklemede</li>
+            <li th:classappend="${step > 1} ? 'done' : (${step == 1} ? 'current')">İnceleniyor</li>
+            <li th:classappend="${step > 2} ? 'done' : (${step == 2} ? 'current')">Mülakat</li>
+            <li th:classappend="${step == 3} ? 'current'"
+                th:text="${a.status.name() == 'ACCEPTED'} ? 'Kabul' : (${a.status.name() == 'REJECTED'} ? 'Red' : 'Sonuç')">Sonuç</li>
+        </ol>
+        <!-- Kural 7: yalnızca bir sonraki duruma geçiş butonları gösterilir -->
+        <div class="actions" style="margin-top:14px" th:unless="${a.status.isFinal()}">
+            <span class="muted small">Sonraki adım:</span>
             <form th:each="next : ${a.status.allowedNext()}"
                   th:action="@{/company/applications/{id}/status(id=${a.id})}" method="post" class="inline">
                 <input type="hidden" name="status" th:value="${next}">
                 <input type="hidden" name="listingId" th:value="${listing.id}">
                 <button type="submit" class="btn btn-small status-button"
-                        th:classappend="${next.name() == 'REJECTED'} ? 'btn-danger' : ''"
+                        th:classappend="${next.name() == 'REJECTED'} ? 'btn-danger' : (${next.name() == 'ACCEPTED'} ? 'btn-success' : '')"
                         th:attr="data-next=${next}" th:text="${@labels.application(next)}">Sonraki</button>
             </form>
         </div>
     </article>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

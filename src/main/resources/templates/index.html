@@ -3,14 +3,24 @@
 <head th:replace="~{fragments :: head('Staj İlanları')}"></head>
 <body>
 <header th:replace="~{fragments :: header}"></header>
-<main class="container">
-    <div th:replace="~{fragments :: flash}"></div>
-    <h1>Staj İlanları</h1>
-    <p class="lead">Onaylı şirketlerin yayındaki staj ilanları.</p>
 
+<section class="hero">
+    <div class="container">
+        <h1>Staj İlanları</h1>
+        <p>Kariyer merkezinin onayladığı şirketlerin staj ilanlarını keşfet, dijital CV'nle tek tıkla başvur,
+            başvurunun hangi aşamada olduğunu takip et.</p>
+        <div class="hero-stats">
+            <div><strong th:text="${publishedCount}">0</strong><span>yayında ilan</span></div>
+            <div><strong th:text="${#lists.size(cities)}">0</strong><span>şehir</span></div>
+            <div><strong th:text="${companies.size()}">0</strong><span th:text="${filter.isEmpty()} ? 'onaylı şirket' : 'şirket (sonuçlarda)'">onaylı şirket</span></div>
+        </div>
+    </div>
+</section>
+
+<main class="container overlap">
     <form th:action="@{/}" method="get" class="card search-form" id="search-form">
         <label class="search-q">Ara
-            <input id="search-q" name="q" type="search" th:value="${filter.query()}" placeholder="Başlık veya açıklama">
+            <input id="search-q" name="q" type="search" th:value="${filter.query()}" placeholder="Başlık veya açıklama (ör. Java)">
         </label>
         <label>Şehir
             <select id="search-city" name="city">
@@ -21,7 +31,7 @@
         </label>
         <label class="checkbox">
             <input id="search-open" name="openOnly" type="checkbox" value="true" th:checked="${filter.openOnly()}">
-            Yalnızca başvurusu açık ilanlar
+            Yalnızca başvurusu açık
         </label>
         <div class="search-actions">
             <button id="search-button" type="submit" class="btn">Ara</button>
@@ -29,28 +39,41 @@
         </div>
     </form>
 
-    <p th:unless="${filter.isEmpty()}" class="muted" id="result-count">
-        <span th:text="${#lists.size(listings)}">0</span> ilan bulundu.</p>
-    <div th:if="${#lists.isEmpty(listings) and filter.isEmpty()}" id="no-listings" class="empty">Şu an yayında ilan yok.</div>
+    <div th:replace="~{fragments :: flash}"></div>
+
+    <div class="result-bar" th:unless="${filter.isEmpty()}">
+        <p class="muted" id="result-count"><span th:text="${#lists.size(listings)}">0</span> ilan bulundu.</p>
+    </div>
+    <div th:if="${#lists.isEmpty(listings) and filter.isEmpty()}" id="no-listings" class="empty">
+        <span class="empty-icon">📭</span>Şu an yayında ilan yok. Yakında yeni ilanlar eklenecek.</div>
     <div th:if="${#lists.isEmpty(listings) and !filter.isEmpty()}" id="no-results" class="empty">
-        Aramanıza uygun ilan bulunamadı.</div>
+        <span class="empty-icon">🔍</span>Aramanıza uygun ilan bulunamadı. Filtreleri değiştirmeyi deneyin.</div>
 
     <div id="listing-list">
-        <article th:each="l : ${listings}" class="card listing-card" th:attr="data-listing-id=${l.id}">
+        <article th:each="l : ${listings}" class="card listing-card" th:attr="data-listing-id=${l.id}"
+                 th:with="company=${companies[l.companyId]}">
             <div class="card-row">
-                <div>
-                    <h3><a th:href="@{/listings/{id}(id=${l.id})}" th:text="${l.title}">Başlık</a></h3>
-                    <div class="meta">
-                        <span th:text="${companies[l.companyId].name}">Şirket</span> ·
-                        <span th:text="${l.city}">Şehir</span> ·
-                        Kontenjan <span th:text="${l.quota}">1</span> ·
-                        Son başvuru <span th:text="${#temporals.format(l.deadline, 'dd.MM.yyyy')}">01.01.2027</span>
+                <div class="with-avatar">
+                    <span class="avatar" th:text="${@labels.initial(company.name)}">A</span>
+                    <div>
+                        <h3><a th:href="@{/listings/{id}(id=${l.id})}" th:text="${l.title}">Başlık</a></h3>
+                        <div class="meta-row">
+                            <span th:text="${company.name}">Şirket</span>
+                            <span th:if="${l.city}" th:text="'📍 ' + ${l.city}">Şehir</span>
+                        </div>
+                        <div class="chips">
+                            <span class="chip" th:text="'👥 Kontenjan ' + ${l.quota}">Kontenjan</span>
+                            <span class="chip" th:text="'📅 ' + ${#temporals.format(l.deadline, 'dd.MM.yyyy')}">Tarih</span>
+                            <span class="chip" th:classappend="${@labels.deadlineClass(l.deadline)}"
+                                  th:text="${@labels.deadlineText(l.deadline)}">Kalan</span>
+                        </div>
                     </div>
                 </div>
-                <a class="btn btn-small btn-ghost" th:href="@{/listings/{id}(id=${l.id})}">İncele</a>
+                <a class="btn btn-small btn-ghost" th:href="@{/listings/{id}(id=${l.id})}">İncele →</a>
             </div>
         </article>
     </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

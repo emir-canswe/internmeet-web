@@ -4,19 +4,29 @@
 <body>
 <header th:replace="~{fragments :: header}"></header>
 <main class="container">
+    <a class="back-link" th:href="@{/company}">← Şirket paneli</a>
+    <div class="page-head"><div>
+        <h1>Yeni staj ilanı</h1>
+        <p class="lead">İlan taslak olarak kaydedilir; şirketin onaylıysa panelden yayınlayabilirsin.</p>
+    </div></div>
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>Yeni staj ilanı</h1>
-    <p class="lead">İlan taslak olarak kaydedilir; şirketiniz onaylıysa panelden yayınlayabilirsiniz.</p>
-    <form th:action="@{/company/listings}" method="post" class="stack" id="listing-form">
-        <label>Başlık <input id="title" name="title" th:value="${title}" required></label>
-        <label>Açıklama <textarea id="description" name="description" th:text="${description}"></textarea></label>
-        <label>Şehir <input id="city" name="city" th:value="${city}"></label>
-        <div class="grid-2">
-            <label>Kontenjan <input id="quota" name="quota" type="number" min="1" th:value="${quota ?: 1}" required></label>
+    <div class="card" style="max-width:720px">
+        <form th:action="@{/company/listings}" method="post" class="stack" id="listing-form">
+            <label>Başlık <input id="title" name="title" th:value="${title}" placeholder="ör. Java Backend Stajyeri" required></label>
+            <label>Açıklama <textarea id="description" name="description" th:text="${description}"
+                                      placeholder="Görev tanımı, aranan nitelikler, staj süresi..."></textarea></label>
+            <div class="grid-2">
+                <label>Şehir <input id="city" name="city" th:value="${city}" placeholder="ör. İzmir"></label>
+                <label>Kontenjan <input id="quota" name="quota" type="number" min="1" th:value="${quota ?: 1}" required></label>
+            </div>
             <label>Son başvuru tarihi <input id="deadline" name="deadline" type="date" th:value="${deadline}" required></label>
-        </div>
-        <button id="save-listing-button" type="submit" class="btn">Taslak olarak kaydet</button>
-    </form>
+            <div class="actions">
+                <button id="save-listing-button" type="submit" class="btn">Taslak olarak kaydet</button>
+                <a class="btn btn-ghost" th:href="@{/company}">Vazgeç</a>
+            </div>
+        </form>
+    </div>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

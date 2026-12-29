@@ -99,7 +99,7 @@ class CompanyJourneyE2E extends E2ETestBase {
         openApplicationsOf(LISTING);
         assertThat(findAll(By.className("application-card"))).hasSize(2);
         WebElement ali = applicantCard("Ali Demir");
-        assertThat(ali.getText()).contains("Ege Üniversitesi", "Bilgisayar Mühendisliği", "Java, SQL, Docker");
+        assertThat(ali.getText()).contains("Ege Üniversitesi", "Bilgisayar Mühendisliği", "Java", "SQL", "Docker");
 
         // Kural 7: yalnızca bir sonraki duruma geçiş butonu sunulur, adım atlanamaz
         assertThat(nextStatuses("Ali Demir")).containsExactly("IN_REVIEW");

@@ -5,27 +5,38 @@
 <header th:replace="~{fragments :: header}"></header>
 <main class="container">
     <div th:replace="~{fragments :: flash}"></div>
-    <h1>Onay bekleyen şirketler</h1>
-    <p class="lead">Onaylanan şirketler staj ilanı yayınlayabilir.</p>
+    <div class="page-head">
+        <div>
+            <h1>Onay bekleyen şirketler</h1>
+            <p class="lead">Onayladığın şirketler staj ilanı yayınlayabilir. Reddederken gerekçe yazman gerekir.</p>
+        </div>
+        <span class="tag tag-PENDING" th:text="${#lists.size(companies)} + ' bekleyen'">0 bekleyen</span>
+    </div>
 
-    <div th:if="${#lists.isEmpty(companies)}" id="no-pending" class="empty">Onay bekleyen şirket yok.</div>
+    <div th:if="${#lists.isEmpty(companies)}" id="no-pending" class="empty">
+        <span class="empty-icon">✅</span>Onay bekleyen şirket yok.</div>
 
     <article th:each="c : ${companies}" class="card pending-company" th:attr="data-company-id=${c.id}">
         <div class="card-row">
-            <div>
-                <h3 class="company-name" th:text="${c.name}">Şirket</h3>
-                <div class="meta" th:text="${c.city}">Şehir</div>
-                <p th:text="${c.description}">Açıklama</p>
+            <div class="with-avatar">
+                <span class="avatar" th:text="${@labels.initial(c.name)}">A</span>
+                <div>
+                    <h3 class="company-name card-title" th:text="${c.name}">Şirket</h3>
+                    <div class="meta-row"><span th:if="${c.city}" th:text="'📍 ' + ${c.city}">Şehir</span></div>
+                    <p th:if="${c.description}" style="margin:10px 0 0" th:text="${c.description}">Açıklama</p>
+                </div>
             </div>
             <form th:action="@{/career-center/companies/{id}/approve(id=${c.id})}" method="post" class="inline">
-                <button type="submit" class="btn btn-small approve-button">Onayla</button>
+                <button type="submit" class="btn btn-small btn-success approve-button">✓ Onayla</button>
             </form>
         </div>
-        <form th:action="@{/career-center/companies/{id}/reject(id=${c.id})}" method="post" class="actions">
-            <input name="reason" class="reject-reason" placeholder="Red gerekçesi">
+        <form th:action="@{/career-center/companies/{id}/reject(id=${c.id})}" method="post" class="actions"
+              style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border)">
+            <input name="reason" class="reject-reason" placeholder="Red gerekçesi (ör. vergi levhası eksik)" style="flex:1; min-width:200px">
             <button type="submit" class="btn btn-small btn-danger reject-button">Reddet</button>
         </form>
     </article>
 </main>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

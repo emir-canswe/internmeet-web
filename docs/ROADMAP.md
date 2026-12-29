@@ -16,7 +16,7 @@ Code Commit → Unit Test → Integration Test → E2E Test → AI Agent Test �
 | **4. Integration Test** | Spring Boot Test + MockMvc + Testcontainers (gerçek PostgreSQL); API → servis → veritabanı akışı, yetkisiz istekler | `integration-test` | ✅ |
 | **5. Web arayüzü** | Thymeleaf ekranları: kayıt/giriş, CV, ilan listesi, başvuru, şirket paneli, kariyer merkezi onayı | – | ✅ |
 | **6. E2E Test** | Selenium WebDriver (headless Chrome): öğrenci ve şirket senaryoları baştan sona; hata anında ekran görüntüsü | `e2e-test` | ✅ |
-| **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ⏳ |
+| **7. AI Agent Test** | LLM tabanlı test ajanı: gereksinimlerden senaryo üretir, eksik testleri bulur, senaryoları çalışan uygulamada dener, logları analiz edip rapor yazar | `ai-agent-test` | ✅ |
 | **8. Deploy** | Docker imajı, otomatik deploy (veritabanı bizim tarafımızda), deploy sonrası sağlık kontrolü (`/actuator/health`) ve duman testi | `deploy` | ✅ |
 
 ## İş kurallarının koddaki yeri
@@ -131,6 +131,13 @@ CSRF yok), web için form girişi + oturum + CSRF koruması. Girişten sonra her
 | `/career-center` | kariyer merkezi | Onay bekleyen şirketler: onayla / gerekçeyle reddet |
 | `/admin/users` | admin | Kullanıcılar ve rol değiştirme (kendi satırında form yok) |
 
+**Arayüz (yenilendi):** harici font/kütüphane kullanılmadan, tamamen bizim sunucumuzdan gelen tek bir CSS dosyası.
+Ana sayfada özet sayılar ve kalan gün etiketleri; ilan detayında kontenjan/kabul sayısı, kalan süre ve duruma göre
+başvuru alanı (başvurulduysa durum, süre dolduysa veya kontenjan dolduysa uyarı, CV eksikse yönlendirme); öğrencinin
+başvurularında aşama göstergesi (Beklemede → İnceleniyor → Mülakat → Sonuç, Kural 7); CV sayfasında doluluk oranı ve
+eksik alanların Türkçe adları; şirket panelinde özet kartları ve ilan başına başvuru sayıları; menüde bulunulan sayfanın
+vurgulanması; hata sayfalarında da oturumu gösteren üst menü; mobil uyumlu düzen.
+
 İş kuralı hataları sayfada mesaj olarak gösterilir (`#flash-error`, `data-code` = ErrorCode). Selenium testleri için
 önemli öğelerin sabit `id`/`class` değerleri vardır (`#apply-button`, `.publish-button`, `.status-button[data-next]` vb.).
 `WebPagesIT` (21 test): form girişi ve yönlendirme, CSRF, rol bazlı sayfa erişimi, formlardaki kural mesajları, tüm sayfaların açılması.
@@ -181,6 +188,42 @@ Elle deploy (Docker Desktop açık olmalı; Windows'ta Git Bash ile):
 cp deploy/.env.example deploy/.env      # şifreleri değiştirin
 scripts/deploy.sh                        # kaynak koddan kurar, başlatır, sağlık kontrolü yapar → http://localhost:8080
 docker compose -f deploy/compose.yaml --env-file deploy/.env down   # durdurur (veriler kalır; -v ile silinir)
+```
+
+## AI Agent Test (aşama 7)
+
+Kod: `scripts/ai_agent/` (yalnızca Python standart kütüphanesi). LLM: **Ollama + `qwen2.5:3b`**, GitHub Actions
+runner'ının içinde çalışır; kod, veri ve raporlar hiçbir harici LLM servisine gönderilmez. Model `actions/cache` ile
+saklanır.
+
+`ai-agent-test` job'u uygulamayı + PostgreSQL'i geçici bir test ortamında (`deploy/compose.yaml`) başlatır ve
+`agent.py run` çalıştırır:
+
+1. **Gereksinimlerden senaryo üretimi:** README §3.2'deki 8 iş kuralı LLM'e verilir; her kural için izin verilen yol ve
+   en az bir yasak deneme içeren anahtar kelime tabanlı senaryo (`register`, `apply`, `change_status`, ...) üretilir.
+   Eksik ön koşullar (kayıt, rol) ajan tarafından tamamlanır (`repair`).
+2. **Senaryoların uygulamada çalıştırılması:** adımlar REST API'ye gönderilir. Sonuçları LLM değil, kuralları bilen
+   deterministik bir **oracle** denetler (ör. kontenjan aşıldı mı, onaysız şirket yayın yapabildi mi, geçersiz durum
+   geçişi kabul edildi mi). Senaryo sonunda değişmezler (kabul sayısı ≤ kontenjan vb.) kontrol edilir.
+3. **Uyumsuzlukların değerlendirilmesi:** LLM'in beklentisi tutmayan adımlar LLM'e yorumlatılır (uygulama hatası mı,
+   test beklentisi mi yanlış) — bilgi amaçlıdır.
+4. **Bozuk/beklenmedik girdi (fuzz):** LLM yanlış tip, eksik alan, çok uzun metin, enjeksiyon denemesi gibi istekler
+   üretir; uygulamanın bunları 5xx vermeden reddetmesi beklenir.
+5. **Eksik test analizi:** projedeki tüm test adları LLM'e verilir; kapsanmayan kenar durumlar önerilir.
+6. **Log analizi:** sorun bulunursa uygulama logları LLM'e inceletilip olası neden yazılır.
+
+Rapor pipeline özetine yazılır ve `ai-agent-report` artifact'ı olarak saklanır (`report.md`, `report.json`,
+`scenarios.json`). **Karar kuralı:** oracle'ın bulduğu kural ihlali, değişmez ihlali veya sunucu hatası job'u
+başarısız yapar ve deploy çalışmaz.
+
+`ai-failure-analysis` job'u: birim/entegrasyon/E2E aşamalarından biri başarısız olursa, test raporlarını ve son
+commit'in diff'ini LLM'e inceletir; olası neden, şüpheli değişiklik ve ilgili iş kuralını pipeline özetine yazar
+(`demo/pipeline-hata` dalında görülebilir).
+
+Lokal çalıştırma (Ollama kurulu olmalı; makineyi yorabilir):
+```bash
+ollama pull qwen2.5:3b
+python scripts/ai_agent/agent.py run --base-url http://localhost:8080
 ```
 
 ## Kurallar

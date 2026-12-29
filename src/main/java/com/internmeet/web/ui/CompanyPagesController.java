@@ -54,8 +54,20 @@ public class CompanyPagesController {
     @GetMapping
     public String dashboard(@AuthenticationPrincipal AppUserDetails me, Model model) {
         var company = companies.findByOwnerId(me.id()).orElse(null);
+        List<InternshipListing> listings = company == null ? List.of() : listingService.listForCompany(me.id());
+        // İlan başına başvuru sayıları ve panel özeti
+        Map<Long, List<Application>> byListing = listings.stream().collect(Collectors.toMap(
+                InternshipListing::getId, l -> applicationService.listForListing(me.id(), l.getId())));
+        Map<Long, Long> pending = byListing.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+                e -> e.getValue().stream().filter(a -> a.getStatus() == ApplicationStatus.PENDING).count()));
         model.addAttribute("company", company);
-        model.addAttribute("listings", company == null ? List.of() : listingService.listForCompany(me.id()));
+        model.addAttribute("listings", listings);
+        model.addAttribute("applicationCounts", byListing.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().size())));
+        model.addAttribute("pendingCounts", pending);
+        model.addAttribute("publishedCount", listings.stream().filter(InternshipListing::isPublished).count());
+        model.addAttribute("totalApplications", byListing.values().stream().mapToInt(List::size).sum());
+        model.addAttribute("totalPending", pending.values().stream().mapToLong(Long::longValue).sum());
         return "company/dashboard";
     }
 
@@ -116,6 +128,8 @@ public class CompanyPagesController {
         model.addAttribute("listing", listing);
         model.addAttribute("applications", applications);
         model.addAttribute("cvs", cvs);
+        model.addAttribute("acceptedCount", applications.stream()
+                .filter(a -> a.getStatus() == ApplicationStatus.ACCEPTED).count());
         return "company/applications";
     }
 

@@ -56,7 +56,8 @@ public class ApplicationService {
         if (cv == null || !cv.isComplete()) {
             List<String> missing = cv == null ? List.of("cv") : cv.missingRequiredFields();
             throw new DomainException(ErrorCode.CV_INCOMPLETE,
-                    "Başvuru için CV'nizin zorunlu alanlarını doldurun. Eksik: " + String.join(", ", missing));
+                    "Başvuru için CV'nizin zorunlu alanlarını doldurun. Eksik: "
+                            + String.join(", ", missing.stream().map(Cv::fieldLabel).toList()));
         }
         if (applications.existsByListingIdAndStudentId(listingId, studentId)) {
             throw new DomainException(ErrorCode.DUPLICATE_APPLICATION, "Bu ilana zaten başvurdunuz.");
@@ -102,6 +103,12 @@ public class ApplicationService {
             requireListingOwner(actorId, listing);
         }
         return applications.findByListingId(listingId);
+    }
+
+    /** İlanda kabul edilmiş başvuru sayısı (kalan kontenjanı göstermek için). */
+    @Transactional(readOnly = true)
+    public long acceptedCount(Long listingId) {
+        return applications.countByListingIdAndStatus(listingId, ApplicationStatus.ACCEPTED);
     }
 
     @Transactional(readOnly = true)

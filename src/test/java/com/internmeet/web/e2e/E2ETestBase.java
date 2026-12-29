@@ -275,8 +275,8 @@ public abstract class E2ETestBase {
     /** Öğrencinin "Başvurularım" sayfasında ilanın durum etiketi. */
     protected String studentApplicationStatus(String listingTitle) {
         open("/student/applications");
-        return find(By.xpath("//table[@id='applications-table']//tr[td[1][normalize-space()='" + listingTitle
-                + "']]//span[contains(@class,'application-status')]")).getText();
+        return find(By.xpath("//article[contains(@class,'application-item')][.//a[contains(@class,'application-title')]"
+                + "[normalize-space()='" + listingTitle + "']]//span[contains(@class,'application-status')]")).getText();
     }
 
     /** Şirketin başvurular sayfasında adayın kartı. */
