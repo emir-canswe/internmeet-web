@@ -53,7 +53,7 @@ jobs:
         run: python3 scripts/ci/test_summary.py "Unit Test sonuçları" target/surefire-reports target/site/jacoco/jacoco.csv
       - name: Birim test ve kapsama raporlarini sakla
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-test-reports
           path: |
@@ -80,7 +80,7 @@ jobs:
         run: python3 scripts/ci/test_summary.py "Integration Test sonuçları" target/failsafe-reports target/site/jacoco-it/jacoco.csv
       - name: Entegrasyon test raporunu sakla
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: integration-test-reports
           path: |
@@ -109,7 +109,7 @@ jobs:
         run: python3 scripts/ci/test_summary.py "E2E Test sonuçları" target/e2e-reports target/site/jacoco-it/jacoco.csv
       - name: E2E raporlarini ve hata ekran goruntulerini sakla
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-test-reports
           path: |
@@ -169,7 +169,7 @@ jobs:
         run: python3 scripts/ai_agent/agent.py --out target/ai-agent run --base-url http://localhost:8080
       - name: AI ajan raporunu sakla
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ai-agent-report
           path: target/ai-agent/
@@ -214,7 +214,7 @@ jobs:
           python3 scripts/ai_agent/agent.py --out target/ai-agent analyze --stage "$stage" --reports reports
       - name: Analiz raporunu sakla
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ai-failure-analysis
           path: target/ai-agent/
