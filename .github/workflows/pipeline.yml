@@ -11,6 +11,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Gece testi: her gun 22:00 (Turkiye, UTC+3) = 19:00 UTC. Kod degismese de tum testler ve AI ajani calisir;
+  # deploy yalnizca push'ta calistigi icin zamanlanmis calisma deploy yapmaz.
+  schedule:
+    - cron: "0 19 * * *"
 
 concurrency:
   group: pipeline-${{ github.ref }}

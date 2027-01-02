@@ -232,6 +232,8 @@ python scripts/ai_agent/agent.py run --base-url http://localhost:8080
 - Herhangi bir job başarısız olursa sonraki job'lar çalışmaz, deploy yapılmaz.
 - Deploy yalnızca `main` dalına push'ta çalışır; sağlık kontrolü geçmeyen imaj yayınlanmaz.
 - Test raporları her çalıştırmada GitHub Actions artifact'ı olarak saklanır.
+- Gece testi: pipeline her gün 22:00'de (Türkiye saati) `schedule` ile kendiliğinden çalışır; kod değişmese de
+  tüm testler ve AI ajanı koşar, deploy yapılmaz. Actions → "Run workflow" ile elle de başlatılabilir.
 - Dependabot her hafta Maven ve GitHub Actions bağımlılıkları için güncelleme PR'ı açar (`.github/dependabot.yml`);
   bu PR'lar da tüm pipeline'dan geçer.
 
